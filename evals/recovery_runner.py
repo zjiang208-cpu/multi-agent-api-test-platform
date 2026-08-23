@@ -189,6 +189,12 @@ def run_recovery_sample(
         metadata={
             "source": "local-redacted-production-recovery",
             "prompt_version": WORKFLOW_PROMPT_VERSION,
+            "control_kind": (
+                "unmutated_baseline" if mutation is None else "not_applicable"
+            ),
+            "control_input_stage": (
+                "draft_cases" if mutation is None else "not_applicable"
+            ),
             "reviewer_run_status": "completed" if review is not None else "failed",
             "reviewer_suggested_case_count": initial_review_summary.get(
                 "suggested_case_count", 0

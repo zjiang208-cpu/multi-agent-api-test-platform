@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from uuid import uuid4
 
 from fastapi import FastAPI
 
 from app.api.router import api_router
 from app.core.config import AppSettings
 from app.core.errors import register_exception_handlers
+from app.core.recovery import recover_persisted_state
+from app.core.runtime import get_or_create_runtime_session_id
 from app.executor.auth import AutomaticAuthProvider
 from app.projects.store import ProjectStore
 
@@ -22,6 +23,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        application.state.recovered_queue_ids = recover_persisted_state(
+            app_settings.resolved_data_dir(), store, application.state.runtime_session_id
+        )
         application.state.auth_provider.start(store)
         try:
             yield
@@ -43,9 +47,7 @@ def create_app(
     app.state.auth_provider = AutomaticAuthProvider(
         allow_remote_targets=app_settings.allow_remote_targets
     )
-    # Queues remain on disk for audit, but automatic UI recovery is scoped to
-    # this backend lifetime. A restart therefore starts with an empty task view.
-    app.state.runtime_session_id = f"runtime-{uuid4().hex}"
+    app.state.runtime_session_id = get_or_create_runtime_session_id(app_settings.data_dir)
     app.state.workflow_executor = ThreadPoolExecutor(
         max_workers=1,
         thread_name_prefix="workflow-queue",

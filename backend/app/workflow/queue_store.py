@@ -89,3 +89,45 @@ class QueueStore:
         if migrated:
             self.save(queue)
         return queue
+
+    def rebind_runtime_session(self, runtime_session_id: str) -> list[ApiProcessingQueue]:
+        """接管由上一后端运行周期创建的队列产物。"""
+
+        rebound: list[ApiProcessingQueue] = []
+        for queue in self.list():
+            if queue.runtime_session_id == runtime_session_id:
+                continue
+            updated = queue.model_copy(update={"runtime_session_id": runtime_session_id})
+            self.save(updated)
+            rebound.append(updated)
+        return rebound
+
+    def recover_interrupted(self, runtime_session_id: str) -> list[ApiProcessingQueue]:
+        """将执行中的队列标记为中断，使用户可以安全重试。"""
+
+        recovered: list[ApiProcessingQueue] = []
+        for queue in self.list():
+            if queue.runtime_session_id != runtime_session_id or queue.status != "RUNNING":
+                continue
+            if queue.current_index >= len(queue.items):
+                continue
+            item = queue.items[queue.current_index]
+            if item.status not in {"NLU_RUNNING", "DESIGNING", "REVIEWING"}:
+                continue
+            interrupted_item = item.model_copy(
+                update={
+                    "status": "INTERRUPTED",
+                    "error_message": "backend restarted during workflow; retry the queue to continue",
+                }
+            )
+            items = [*queue.items]
+            items[queue.current_index] = interrupted_item
+            recovered_queue = queue.model_copy(
+                update={
+                    "status": "INTERRUPTED",
+                    "items": items,
+                }
+            )
+            self.save(recovered_queue)
+            recovered.append(recovered_queue)
+        return recovered

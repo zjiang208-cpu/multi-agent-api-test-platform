@@ -24,17 +24,18 @@
 - AI 工作流：NLU 提取需求，Designer 设计用例，Reviewer 进行语义审查；
 - 人工闸门：需求确认和执行确认分别控制内容正确性与真实请求授权；
 - 确定性执行：HTTP 请求、鉴权注入、断言评估和敏感信息脱敏不交给模型猜测；
-- 报告归档：支持批量执行结果、断言明细和 HTML 测试报告。
+- 报告归档：支持历史报告、基线对比、错误分类、HTTP 重试时间线和 HTML 测试报告。
+- 契约治理：从 FastAPI OpenAPI 自动生成 TypeScript 类型，并在 CI 中阻断前后端字段漂移。
 
 ## 技术栈
 
 | 层次 | 技术 |
 | --- | --- |
-| 前端 | React 19、TypeScript、Vite |
+| 前端 | React 19、TypeScript、Vite、Vitest、Testing Library、Playwright |
 | 后端 | Python 3.11+、FastAPI、Pydantic、HTTPX |
 | AI 工作流 | LangChain、LangGraph、结构化输出 |
 | 数据与报告 | 本地 `.data` 目录、JSON 快照、HTML 报告 |
-| 质量保障 | Pytest、GitHub Actions、TypeScript/Vite 构建 |
+| 质量保障 | Pytest、Vitest、Testing Library、Playwright、OpenAPI 契约漂移检测、GitHub Actions、前后端覆盖率门禁 |
 
 ## 产品演示
 
@@ -80,12 +81,15 @@ NLU 根据需求原文和关联证据提取业务规则、成功与失败场景�
 
 执行前，平台展示目标环境、用例数量、副作用用例和执行策略，要求人工确认后才会发起真实请求。
 执行层按确定性规则完成 HTTP 请求和断言评估，报告中可以查看每条用例的 HTTP 状态、断言结果和失败详情。
+执行器会为每次 HTTP 尝试保存脱敏的 Attempt 记录；仅对非副作用的 GET/HEAD/OPTIONS 请求执行有界重试，策略拦截、配置错误、断言失败和预期 5xx 不会盲目重试。
+Run 与 Report 使用本地持久化快照保存，报告支持历史列表、按 API 聚合以及显式的基线/当前版本回归对比。
+
 
 执行前确认目标环境和用例范围：
 
 <p align="center"><img src="docs/screenshots/09-execution-confirmation.png" width="960" alt="执行确认：确认目标环境、用例范围和副作用策略"></p>
 
-执行完成后查看 PASS、FAIL、HTTP 状态和断言明细：
+执行完成后可以选择历史报告作为基线，查看新增失败、已恢复用例、错误分类、重试次数和断言明细：
 
 <p align="center"><img src="docs/screenshots/10-test-report.png" width="960" alt="测试报告：查看 PASS、FAIL 和断言明细"></p>
 
@@ -110,6 +114,7 @@ NLU 根据需求原文和关联证据提取业务规则、成功与失败场景�
 - 凭证只保存为 `env:NAME` 引用，真实值只在请求需要时从进程环境解析；
 - Reviewer 输出的是有边界的审查结果和补例规格，最终用例仍经过本地校验；
 - 每个工作流快照记录提示词版本和 SHA-256 哈希，便于复现当时的生成条件；
+- FastAPI OpenAPI 是接口契约的单一事实来源，前端生成文件只由脚本更新，CI 会拒绝未同步的字段变更；
 - 当前版本使用本地数据目录，适合作为作品演示和隔离测试环境，不等同于生产级多租户平台。
 
 ## 快速开始
@@ -175,10 +180,12 @@ $env:DEEPSEEK_API_KEY = "只在本机设置，不要提交到仓库"
 
 最近一次本地验证结果：
 
-- Backend：`133 passed`
+- Backend：`200 passed, 2 deselected`（默认排除独立 E2E）
 - Backend coverage：`77%`（branch coverage，CI 门槛 `75%`）
-- Frontend：`npm run build` 构建成功
-- CI：推送和 Pull Request 会分别执行后端测试与前端构建，配置见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
+- Frontend：`3 passed`；报告中心新增模块行覆盖率 `95.20%`、分支覆盖率 `71.31%`，均通过 CI 门禁；`npm run build` 构建成功
+- Backend E2E：独立验证 Human Gate、真实 HTTP、断言、自动回归、报告对比和后端重启恢复，全程禁用 LLM；
+- Browser E2E：使用 Playwright 和独立固定数据目录，真实串联前端交互、后端报告接口、基线对比与重试明细，全程禁用 LLM；
+- CI：推送和 Pull Request 会分别执行后端单元测试、无 LLM 黑盒验收、OpenAPI 契约漂移检测、前端组件测试、前端覆盖率门禁、生产构建和 Chromium 浏览器验收；失败时归档截图与 trace，配置见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
 
 本地验证命令：
 
@@ -189,14 +196,30 @@ cd backend
 # 查看覆盖率并生成 HTML 报告
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing --cov-report=html
 
-# 黑盒验收：需要先启动后端和仓库内示例 SUT
-$env:E2E_API_BASE_URL = "http://127.0.0.1:8000"
-$env:E2E_SUT_BASE_URL = "http://127.0.0.1:18281"
-.\.venv\Scripts\python.exe -m pytest -m e2e
+# 无 LLM 黑盒验收：测试会自行启动后端和仓库内示例 SUT
+.\.venv\Scripts\python.exe -m pytest -o addopts="" --basetemp .pytest-basetemp-e2e -q -m e2e tests/e2e/test_full_acceptance.py
 
 cd ..\frontend
+npm run test:coverage
 npm run build
+
+# 首次运行安装浏览器；随后真实启动前后端执行报告中心验收
+npx playwright install chromium
+npm run test:e2e
 ```
+
+前后端接口模型发生变化后，先重新导出并生成契约：
+
+```powershell
+cd backend
+python scripts\export_openapi.py --output ..\frontend\.openapi\openapi.json
+
+cd ..\frontend
+npm run api:generate
+npm run api:check
+```
+
+生成机制与漂移处理方式见 [`docs/api-contract.md`](docs/api-contract.md)。
 
 ## 离线 LLM 质量评测
 
@@ -206,7 +229,7 @@ npm run build
 - Designer：Test Point Coverage、Assertion Coverage、Executable Case Rate 和 Duplicate Rate；
 - Reviewer：通过删除用例、删除断言、重复用例和 Expected 篡改等 Mutation 计算 Gap Recall/Precision；进一步通过缺陷注入评估缺陷识别、补例恢复和结构化修复能力；
 - Telemetry：聚合首轮成功、Repair/Retry、阶段耗时和 Token 使用；
-- Recovery：基于清洁对照组（clean control）和多类 Mutation，评估缺陷检测率、测试点覆盖恢复率、结构化缺陷恢复率及多轮实验稳定性；
+- Recovery：基于已验证清洁对照组（verified clean control）、未变异基线与多类 Mutation，分别评估误报、补例触发、缺陷检测、测试点覆盖恢复、结构化缺陷恢复及多轮稳定性；
 - Ablation：对比 Designer、Reviewer、Supplement 和 Local Rules 变体。
 
 评测只对人工确认的 Ground Truth 计算质量指标，不使用 Reviewer 自评或 LLM-as-a-Judge 作为第一版核心指标。未完成标注时，报告保持 `pending_annotation`，不会编造分数；人工确认的模型漏测通过 `reviewed_missing_assertion_ids` 显式登记，仍按未匹配断言计入覆盖率分母。
@@ -217,7 +240,7 @@ npm run build
 
 - 不提交 `.env`、真实账号、密码、Token、API Key 或业务需求原文；
 - 默认禁止远程目标和远程 OpenAPI 来源，真实接口执行前请使用隔离环境；
-- 报告和项目数据保存在本地 `.data` 目录，后端重启和多实例部署不提供完整生产级持久化；
+- 项目、队列、Run 和 Report 保存在本地 `.data` 持久化快照中并支持进程重启恢复；当前仍是单机文件存储，不保证多实例并发一致性，也不替代生产数据库；
 - 平台不会导入或执行被测项目代码；
 - 当前 LLM 配置以 DeepSeek 为默认实现，其他模型服务商尚未做成通用配置界面。
 

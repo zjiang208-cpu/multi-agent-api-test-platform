@@ -149,6 +149,49 @@ def test_failed_designer_retry_reuses_persisted_nlu_snapshot(tmp_path):
     assert persisted.metadata["nlu_cache_reused"] == "true"
 
 
+def test_interrupted_designer_retry_reuses_persisted_nlu_snapshot(tmp_path):
+    project_id = "project-interrupted-retry"
+    run_id = "queue-interrupted-retry"
+    workflow_id = "workflow-interrupted-retry"
+    queue = ApiProcessingQueue(
+        run_id=run_id,
+        project_id=project_id,
+        source_document_id="reqdoc-cached",
+        selected_api_ids=["get-item"],
+        status="INTERRUPTED",
+        items=[
+            ApiProcessingItem(
+                api_operation_id="get-item",
+                order=1,
+                status="INTERRUPTED",
+                current_stage="DESIGNER",
+                workflow_id=workflow_id,
+                requirement_id="REQ-ITEM",
+                requirement_version=1,
+                error_message="backend restarted during workflow",
+            )
+        ],
+    )
+    snapshot = _cached_nlu_snapshot(project_id, workflow_id)
+    QueueStore(tmp_path, project_id).save(queue)
+    WorkflowStore(tmp_path, project_id).save_run(snapshot)
+    service = SequentialQueueService(
+        SimpleNamespace(get=lambda requested_project_id: object()),
+        tmp_path,
+        None,
+    )
+
+    retried_queue, retried_snapshot = service.prepare_cached_design_retry(
+        project_id,
+        run_id,
+    )
+
+    assert retried_queue.status == "RUNNING"
+    assert retried_queue.items[0].status == "DESIGNING"
+    assert retried_queue.items[0].workflow_id == workflow_id
+    assert retried_snapshot.metadata["nlu_cache_reused"] == "true"
+
+
 def test_single_item_skipped_designer_retry_reuses_persisted_nlu_snapshot(tmp_path):
     project_id = "project-skipped-cached-retry"
     run_id = "queue-skipped-cached-retry"

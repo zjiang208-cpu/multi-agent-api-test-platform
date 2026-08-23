@@ -1,0 +1,28 @@
+name: Eval Quality Gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "evals/**"
+      - ".github/workflows/eval-quality.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "evals/**"
+      - ".github/workflows/eval-quality.yml"
+  workflow_dispatch:
+
+jobs:
+  eval-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run deterministic Eval quality gate
+        run: >-
+          python -m evals.quality_gate
+          --summary evals/fixtures/quality_gate/passing-experiment-summary.json
+          --output evals/reports/quality-gate-result.json

@@ -14,6 +14,7 @@
 - `input_audit.py`：评测输入的只读脱敏审计，不自动改写原始 workflow snapshot。
 - recovery/：Reviewer → Supplement → Validator 的 Recovery 缺陷注入、结构化修复判定和输入完整性校验。
 - recovery_experiment.py：汇总多轮 Recovery 报告，输出均值、波动、合并分母以及每轮/均值是否达标。
+- quality_gate.py：检查实验轮数、报告完整性、覆盖率阈值、精确指标版本和 clean control 误报率。
 
 当前框架不会自动把语义相似当作正确，也不会调用 LLM-as-a-Judge。Ground Truth
 和生成结果映射必须人工确认；未确认的数据集只会输出 pending 状态。
@@ -71,3 +72,10 @@ Recovery 计划会对同一目标 Case 独立注入多种可解释缺陷：delet
       --output <recovery-experiment-summary.json>
 
 汇总中的 coverage_recovery_rate 对应单轮报告的 recovery_rate，按 Ground Truth Test Point 做 micro 统计；同时保留 defect_recovery_rate，用于检查缺失参数、断言或鉴权头是否真的恢复，而不是只看测试点数量回来。all_runs_meet_threshold 表示每一轮都达到 90%，mean_meets_threshold 只表示多轮均值达到 90%，两者含义不同。
+Recovery 的修复率分成两个口径：`defect_recovery_rate` / `repair_success_rate` 是允许新 Case ID 的语义修复率；`exact_defect_recovery_rate` 是必须恢复原目标 Case ID 的严格指标。两者同时保留，避免把 Case ID 变化误判为失败，也避免把测试点重新出现误读成结构缺陷已修复。
+
+多轮汇总会优先读取报告中的唯一 `experiment.run_id`；未提供时使用报告所在的 `run-*` 目录名。旧报告缺少精确指标时会标记 `legacy_fallback: true`，不能与新口径结果混合解读。
+
+未变异的 Designer 草稿属于 baseline，不自动等于“干净样本”。`baseline_supplement_trigger_rate` 表示 Reviewer / Supplement 在这种自然基线上触发补例的比例，可反映基线缺口与重复修复，但不能直接解释为假阳性。
+
+只有通过独立验证并在样本 metadata 中标记 `control_kind: verified_clean` 的对照样本，才进入 `clean_control_alarm_rate`。缺少此类样本时该指标保持 pending，质量门禁会明确失败为“缺少经验证 Clean Control”，不会把 baseline trigger 冒充误报率。

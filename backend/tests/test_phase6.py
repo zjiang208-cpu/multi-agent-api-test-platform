@@ -298,6 +298,116 @@ def test_http_executor_renders_path_and_records_assertions():
     assert result.assertion_results[1].path == "$.data.id"
     assert result.assertion_results[1].evidence_refs == ["E-1"]
     assert result.response_body["data"]["id"] == 7
+    assert len(result.attempts) == 1
+    assert result.attempts[0].outcome == "response"
+    assert result.attempts[0].trigger == "initial"
+    assert result.attempts[0].retryable is False
+
+
+def test_http_executor_retries_timeout_and_records_attempts():
+    request_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal request_count
+        request_count += 1
+        if request_count == 1:
+            raise httpx.ReadTimeout("temporary timeout", request=request)
+        return httpx.Response(200, json={"success": True}, request=request)
+
+    result = asyncio.run(
+        HttpExecutor(
+            transport=httpx.MockTransport(handler),
+            max_attempts=2,
+            retry_backoff_seconds=0,
+        ).execute(
+            execution_case(
+                [{"assertion_id": "A-status", "type": "status_code", "expected": 200}]
+            ),
+            execution_settings(),
+        )
+    )
+
+    assert request_count == 2
+    assert result.status == "passed"
+    assert [attempt.outcome for attempt in result.attempts] == ["timeout", "response"]
+    assert [attempt.trigger for attempt in result.attempts] == ["initial", "retry"]
+    assert result.attempts[0].retryable is True
+    assert result.attempts[1].retryable is False
+
+
+def test_http_executor_retries_unexpected_gateway_failure():
+    request_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal request_count
+        request_count += 1
+        status_code = 503 if request_count == 1 else 200
+        return httpx.Response(status_code, json={"success": status_code == 200}, request=request)
+
+    result = asyncio.run(
+        HttpExecutor(
+            transport=httpx.MockTransport(handler),
+            retry_backoff_seconds=0,
+        ).execute(
+            execution_case(
+                [{"assertion_id": "A-status", "type": "status_code", "expected": 200}]
+            ),
+            execution_settings(),
+        )
+    )
+
+    assert request_count == 2
+    assert result.status == "passed"
+    assert [attempt.status_code for attempt in result.attempts] == [503, 200]
+    assert result.attempts[0].retryable is True
+
+
+def test_http_executor_does_not_retry_side_effect_or_expected_5xx():
+    side_effect_count = 0
+
+    def network_failure(request: httpx.Request) -> httpx.Response:
+        nonlocal side_effect_count
+        side_effect_count += 1
+        raise httpx.ConnectError("connection refused", request=request)
+
+    side_effect_case = execution_case(
+        [{"assertion_id": "A-status", "type": "status_code", "expected": 200}]
+    ).model_copy(update={"side_effect": True})
+    side_effect_result = asyncio.run(
+        HttpExecutor(
+            transport=httpx.MockTransport(network_failure),
+            retry_backoff_seconds=0,
+        ).execute(side_effect_case, execution_settings())
+    )
+
+    assert side_effect_count == 1
+    assert side_effect_result.error_category == "network_error"
+    assert len(side_effect_result.attempts) == 1
+    assert side_effect_result.attempts[0].retryable is False
+
+    expected_failure_count = 0
+
+    def expected_failure(request: httpx.Request) -> httpx.Response:
+        nonlocal expected_failure_count
+        expected_failure_count += 1
+        return httpx.Response(503, json={"success": False}, request=request)
+
+    expected_failure_result = asyncio.run(
+        HttpExecutor(
+            transport=httpx.MockTransport(expected_failure),
+            retry_backoff_seconds=0,
+        ).execute(
+            execution_case(
+                [{"assertion_id": "A-status", "type": "status_code", "expected": 503}]
+            ),
+            execution_settings(),
+        )
+    )
+
+    assert expected_failure_count == 1
+    assert expected_failure_result.status == "passed"
+    assert len(expected_failure_result.attempts) == 1
+    assert expected_failure_result.attempts[0].retryable is False
 
 
 def test_http_executor_rejects_unresolved_paths_and_remote_targets():
@@ -310,7 +420,7 @@ def test_http_executor_rejects_unresolved_paths_and_remote_targets():
         )
     )
     assert unresolved_result.status == "error"
-    assert unresolved_result.error_category == "transport_error"
+    assert unresolved_result.error_category == "policy_error"
 
     remote_result = asyncio.run(
         HttpExecutor(transport=httpx.MockTransport(lambda request: httpx.Response(200))).execute(
@@ -321,7 +431,7 @@ def test_http_executor_rejects_unresolved_paths_and_remote_targets():
         )
     )
     assert remote_result.status == "error"
-    assert remote_result.error_category == "transport_error"
+    assert remote_result.error_category == "policy_error"
 
 
 def test_http_executor_revalidates_redirect_targets():
@@ -363,7 +473,7 @@ def test_http_executor_revalidates_redirect_targets():
 
     assert request_count == 1
     assert result.status == "error"
-    assert result.error_category == "transport_error"
+    assert result.error_category == "policy_error"
     assert result.error_message == "remote targets are disabled"
 
 
@@ -447,7 +557,7 @@ def test_http_executor_allows_case_query_parameters():
     assert result.status_code == 200
 
 
-def test_run_store_round_trip_is_process_local(tmp_path):
+def test_run_store_round_trip_persists_across_store_instances(tmp_path):
     run = RunResult(
         run_id="run-phase6",
         project_id="project-1",
@@ -471,4 +581,4 @@ def test_run_store_round_trip_is_process_local(tmp_path):
     restored = RunStore(tmp_path, "project-1").get("run-phase6")
     assert restored is not None
     assert restored.results[0].status == "passed"
-    assert not (tmp_path / "projects" / "project-1" / "runs").exists()
+    assert (tmp_path / "projects" / "project-1" / "runs" / "run-phase6.yaml").exists()

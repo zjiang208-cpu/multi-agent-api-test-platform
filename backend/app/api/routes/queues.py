@@ -149,7 +149,7 @@ async def retry_design(
     project_id: str,
     run_id: str,
 ) -> QueueStartResponse:
-    """Retry Designer/Reviewer while reusing the persisted NLU snapshot."""
+    """复用已持久化的 NLU 快照，重试 Designer/Reviewer。"""
 
     queue_service = service(request)
     queue, workflow = await run_in_threadpool(

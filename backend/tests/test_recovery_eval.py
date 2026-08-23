@@ -99,6 +99,7 @@ def test_recovery_aggregate_reports_clean_control_alarm_rate():
         variant="recovery_control",
         reviewer_output=GeneratedReviewerOutput(),
         supplemental_cases=[],
+        metadata={"control_kind": "verified_clean"},
         final_status="READY",
     )
     mutation = RecoveryEvalSample(
@@ -119,6 +120,35 @@ def test_recovery_aggregate_reports_clean_control_alarm_rate():
     assert summary["detection_rate"]["value"] == 1.0
     assert summary["recovery_rate"]["value"] == 1.0
     assert summary["clean_control_alarm_rate"]["value"] == 0.0
+
+
+def test_recovery_aggregate_keeps_unmutated_baseline_out_of_clean_alarm_rate():
+    baseline = RecoveryEvalSample(
+        sample_id="baseline",
+        operation_id="op-1",
+        variant="recovery_control",
+        reviewer_output=GeneratedReviewerOutput(missing_test_point_ids=["TP-2"]),
+        supplemental_cases=[_case("CASE-2", "TP-2")],
+        final_status="READY",
+    )
+    mutation = RecoveryEvalSample(
+        sample_id="mutation",
+        operation_id="op-1",
+        variant="recovery_mutation",
+        reviewer_output=GeneratedReviewerOutput(missing_test_point_ids=["TP-2"]),
+        supplemental_cases=[_case("CASE-3", "TP-2")],
+        final_cases=[_case("CASE-3", "TP-2")],
+        final_status="READY",
+        mutation=_mutation(),
+    )
+
+    summary = aggregate_recovery([baseline, mutation])
+
+    assert summary["baseline_control_count"] == 1
+    assert summary["verified_clean_control_count"] == 0
+    assert summary["baseline_supplement_trigger_rate"]["value"] == 1.0
+    assert summary["clean_control_alarm_rate"]["value"] is None
+
 
 def _runtime_cases() -> CaseSet:
     return CaseSet(
@@ -273,6 +303,7 @@ def _ready_recovery_report(rate: float) -> dict:
     summary = {
         "status": "ready",
         "clean_control_alarm_rate": {"value": 0.0, "numerator": 0, "denominator": 1},
+        "baseline_supplement_trigger_rate": {"value": 0.0, "numerator": 0, "denominator": 1},
     }
     for name in metric_names:
         summary[name] = {"value": rate, "numerator": numerator, "denominator": 10}
@@ -302,3 +333,72 @@ def test_recovery_experiment_summary_reports_all_runs_and_pooled_rate(tmp_path):
     assert report["all_runs_meet_threshold"] is False
     assert report["mean_meets_threshold"] is True
     assert report["metrics"]["coverage_recovery_rate"]["pooled"]["value"] == 0.9
+
+
+def test_recovery_grader_accepts_semantic_replacement_case_without_id_match():
+    mutation = RecoveryMutationSpec(
+        mutation_id="path-param:CASE-1",
+        kind="remove_required_path_param",
+        target_case_id="CASE-1",
+        target_test_point_ids=["TP-1"],
+        target_parameter_name="id",
+        description="remove required path parameter",
+    )
+    original = _case("CASE-1", "TP-1").model_copy(
+        update={"request": {"path_params": {"id": 1}}}
+    )
+    mutated = original.model_copy(update={"request": {"path_params": {}}})
+    replacement = _case("CASE-7", "TP-1").model_copy(
+        update={"request": {"path_params": {"id": 1}}}
+    )
+    sample = RecoveryEvalSample(
+        sample_id="semantic-replacement",
+        operation_id="op-1",
+        variant="recovery_mutation",
+        original_cases=[original],
+        mutated_cases=[mutated],
+        final_cases=[replacement],
+        final_status="READY",
+        mutation=mutation,
+    )
+
+    report = grade_recovery(sample)
+
+    assert report["coverage_recovery"]["value"] == 1.0
+    assert report["exact_defect_recovered"] is False
+    assert report["semantic_defect_recovered"] is True
+    assert report["repair_success"] is True
+
+
+def test_recovery_grader_rejects_unrelated_existing_case_as_semantic_repair():
+    mutation = RecoveryMutationSpec(
+        mutation_id="path-param:CASE-1",
+        kind="remove_required_path_param",
+        target_case_id="CASE-1",
+        target_test_point_ids=["TP-1"],
+        target_parameter_name="id",
+        description="remove required path parameter",
+    )
+    target = _case("CASE-1", "TP-1").model_copy(
+        update={"request": {"path_params": {"id": 1}}}
+    )
+    unrelated = _case("CASE-2", "TP-1").model_copy(
+        update={"request": {"path_params": {"id": 2}}}
+    )
+    mutated_target = target.model_copy(update={"request": {"path_params": {}}})
+    sample = RecoveryEvalSample(
+        sample_id="unrelated-existing-case",
+        operation_id="op-1",
+        variant="recovery_mutation",
+        original_cases=[target, unrelated],
+        mutated_cases=[mutated_target, unrelated],
+        final_cases=[mutated_target, unrelated],
+        final_status="READY",
+        mutation=mutation,
+    )
+
+    report = grade_recovery(sample)
+
+    assert report["coverage_recovery"]["value"] == 1.0
+    assert report["semantic_defect_recovered"] is False
+    assert report["repair_success"] is False

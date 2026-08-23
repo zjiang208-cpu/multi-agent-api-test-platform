@@ -124,7 +124,7 @@ class SequentialQueueService:
 
     def _start(self, project_id: str, run_id: str) -> tuple[ApiProcessingQueue, WorkflowRunSnapshot]:
         queue = self.get(project_id, run_id)
-        if queue.status not in {"PENDING", "FAILED"}:
+        if queue.status not in {"PENDING", "FAILED", "INTERRUPTED"}:
             raise WorkflowRunError(f"queue cannot start from status {queue.status}")
         return self._start_current(queue)
 
@@ -218,12 +218,10 @@ class SequentialQueueService:
         project_id: str,
         run_id: str,
     ) -> tuple[ApiProcessingQueue, WorkflowRunSnapshot]:
-        """Prepare a Designer/Reviewer retry without running NLU again.
+        """准备 Designer/Reviewer 重试，并复用已持久化的 NLU 结果。
 
-        NLU artifacts are durable workflow data, not an in-memory optimization:
-        the requirement, evidence, test points and approval are loaded from the
-        persisted workflow snapshot and kept intact while downstream artifacts
-        are cleared for a fresh Designer/Reviewer attempt.
+        NLU 产物属于持久化工作流数据，并非仅存在于内存中的临时缓存。
+        重试时保留需求、证据、测试点和审批记录，只清理下游产物。
         """
 
         with _transition_lock(self.data_dir, project_id, run_id):
@@ -234,7 +232,7 @@ class SequentialQueueService:
         project_id: str,
         run_id: str,
     ) -> tuple[ApiProcessingQueue, WorkflowRunSnapshot]:
-        """Retry the current downstream design chain using cached NLU output."""
+        """复用 NLU 结果，重试当前接口的下游设计链路。"""
 
         with _transition_lock(self.data_dir, project_id, run_id):
             self._prepare_cached_design_retry(project_id, run_id)
@@ -254,12 +252,12 @@ class SequentialQueueService:
             and queue.current_index == len(queue.items)
         ):
             retry_index = 0
-        if queue.status not in {"FAILED", "SKIPPED"}:
+        if queue.status not in {"FAILED", "INTERRUPTED", "SKIPPED"}:
             raise WorkflowRunError(
-                f"cached design retry requires a failed or single-item skipped queue, got {queue.status}"
+                f"cached design retry requires a failed, interrupted or single-item skipped queue, got {queue.status}"
             )
         item = queue.items[retry_index] if retry_index < len(queue.items) else None
-        expected_item_status = "SKIPPED" if queue.status == "SKIPPED" else "FAILED"
+        expected_item_status = queue.status if queue.status in {"INTERRUPTED", "SKIPPED"} else "FAILED"
         if item is None or item.status != expected_item_status:
             raise WorkflowRunError("current API is not eligible for a downstream retry")
         if item.current_stage not in {"DESIGNER", "REVIEWER"} or not item.workflow_id:
@@ -476,7 +474,7 @@ class SequentialQueueService:
 
     def _start_current(self, queue: ApiProcessingQueue) -> tuple[ApiProcessingQueue, WorkflowRunSnapshot]:
         current = self._current_item(queue)
-        if current.status in {"PENDING", "FAILED"}:
+        if current.status in {"PENDING", "FAILED", "INTERRUPTED"}:
             current = current.model_copy(
                 update={
                     "status": "NLU_RUNNING",

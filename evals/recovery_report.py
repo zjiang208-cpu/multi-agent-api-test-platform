@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +24,29 @@ def _metric_text(metric: Any) -> str:
     value = metric.get("value")
     return "pending" if value is None else f"{float(value):.2%}"
 
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _build_experiment_context(
+    samples: list[RecoveryEvalSample],
+    input_path: Path,
+    dataset_path: Path,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    result = dict(context or {})
+    result.setdefault(
+        "prompt_versions",
+        sorted({str(sample.metadata.get("prompt_version")) for sample in samples if sample.metadata.get("prompt_version")}),
+    )
+    result.setdefault("input_sha256", _sha256(input_path))
+    result.setdefault("dataset_manifest_sha256", _sha256(dataset_path))
+    return result
 
 def render_html(payload: dict[str, Any]) -> str:
     rows = []
@@ -50,7 +74,7 @@ def render_html(payload: dict[str, Any]) -> str:
 <h2>结构化 JSON</h2><pre>{raw}</pre></body></html>"""
 
 
-def build_report(dataset_path: Path, input_path: Path) -> dict[str, Any]:
+def build_report(dataset_path: Path, input_path: Path, *, experiment_context: dict[str, Any] | None = None) -> dict[str, Any]:
     manifest = load_manifest(dataset_path)
     payload = json.loads(input_path.read_text(encoding="utf-8"))
     audit = audit_input_payload(payload)
@@ -83,6 +107,7 @@ def build_report(dataset_path: Path, input_path: Path) -> dict[str, Any]:
         "dataset_version": manifest.version,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "status": "ready" if samples and validation["status"] == "ready" else "pending_input",
+        "experiment": _build_experiment_context(samples, input_path, dataset_path, experiment_context),
         "component_eval": {
             "reviewer": {
                 "status": summary["status"],
@@ -98,12 +123,16 @@ def build_report(dataset_path: Path, input_path: Path) -> dict[str, Any]:
             "recovery_rate": summary["recovery_rate"],
             "final_validator_pass_rate": summary["final_validator_pass_rate"],
             "repair_success_rate": summary["repair_success_rate"],
+            "semantic_defect_recovery_rate": summary["semantic_defect_recovery_rate"],
+            "exact_defect_recovery_rate": summary["exact_defect_recovery_rate"],
         },
         "recovery_summary": summary,
         "telemetry": telemetry,
         "samples": reports,
         "source_summary": {
-            "input": str(input_path),
+            "input": input_path.name,
+            "input_sha256": _sha256(input_path),
+            "dataset_manifest_sha256": _sha256(dataset_path),
             "expected_operation_ids": validation["expected_operation_ids"],
             "observed_operation_ids": validation["observed_operation_ids"],
             "missing_operation_ids": [

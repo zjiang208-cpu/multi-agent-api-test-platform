@@ -182,7 +182,7 @@ export function createWorkflowActions(context: WorkflowActionContext) {
     const currentItem = queue.items[queue.current_index];
     const canReuseNlu = Boolean(
       currentItem?.workflow_id
-      && ["FAILED", "BLOCKED"].includes(currentItem.status)
+      && ["FAILED", "BLOCKED", "INTERRUPTED"].includes(currentItem.status)
       && ["DESIGNER", "REVIEWER"].includes(currentItem.current_stage),
     );
     setBusy(true);

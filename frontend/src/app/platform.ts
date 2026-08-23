@@ -144,6 +144,7 @@ export function statusText(status: string): string {
     EVIDENCE_RETRIEVED: "证据已收集",
     DOCUMENT_PARSED: "文档已解析",
     FAILED: "流程失败",
+    INTERRUPTED: "流程已中断",
     PENDING: "等待处理",
     RUNNING: "处理中",
     READY_FOR_EXECUTION: "待执行确认",

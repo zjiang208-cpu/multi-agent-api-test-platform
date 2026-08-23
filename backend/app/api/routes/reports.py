@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app.core.errors import ResourceNotFoundError
-from app.models.reports import ReportSnapshot
+from app.models.reports import ReportComparison, ReportSnapshot
 from app.projects.service import ProjectService
 from app.reports.service import ReportService
 from app.reports.store import ReportStore
@@ -15,6 +15,11 @@ router = APIRouter(prefix="/projects/{project_id}/reports", tags=["reports"])
 
 class ReportBuildRequest(BaseModel):
     run_id: str = Field(min_length=1, max_length=200)
+
+class ReportCompareRequest(BaseModel):
+    baseline_report_id: str = Field(min_length=1, max_length=200)
+    current_report_id: str = Field(min_length=1, max_length=200)
+
 
 
 def stores(request: Request, project_id: str):
@@ -42,6 +47,24 @@ async def build_report(
 @router.get("", response_model=list[ReportSnapshot])
 async def list_reports(request: Request, project_id: str) -> list[ReportSnapshot]:
     return stores(request, project_id)[1].list()
+
+
+@router.post("/compare", response_model=ReportComparison)
+async def compare_reports(
+    request: Request,
+    project_id: str,
+    payload: ReportCompareRequest,
+) -> ReportComparison:
+    report_store = stores(request, project_id)[1]
+    baseline = report_store.get(payload.baseline_report_id)
+    if baseline is None:
+        raise ResourceNotFoundError(
+            f"report not found: {payload.baseline_report_id}"
+        )
+    current = report_store.get(payload.current_report_id)
+    if current is None:
+        raise ResourceNotFoundError(f"report not found: {payload.current_report_id}")
+    return ReportService.compare(baseline, current)
 
 
 @router.get("/{report_id}", response_model=ReportSnapshot)

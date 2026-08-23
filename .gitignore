@@ -25,6 +25,8 @@ build/
 *.egg-info/
 node_modules/
 frontend/dist/
+frontend/coverage/
+frontend/.openapi/
 evals/reports/
 evals/datasets/**/manifest.yaml
 evals/datasets/**/requirements_catalog.yaml

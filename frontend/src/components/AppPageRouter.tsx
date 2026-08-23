@@ -113,7 +113,7 @@ export interface PageRouterActions {
   approveForExecution: () => void;
   executeApproved: (autoRegression?: boolean) => void;
   setSelectedResult: (result: ExecutionResult | null) => void;
-  exportReportHtml: () => void;
+  exportReportHtml: (execution?: BatchExecutionResponse | null) => void;
   setParseSuccess: (notice: ParseSuccessNotice | null) => void;
   setSaveSuccess: (notice: SaveSuccessNotice | null) => void;
 }
@@ -397,6 +397,7 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
 
   function renderReports() {
     return <ReportsPage
+      projectId={selectedProject?.project_id ?? null}
       execution={execution}
       allFinalCases={allFinalCases}
       operations={operations}
@@ -404,7 +405,7 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
       onSelectResult={setSelectedResult}
       onClearResult={() => setSelectedResult(null)}
       onNavigate={setPage}
-      onExportReportHtml={exportReportHtml}
+      onExportReportHtml={(report) => exportReportHtml(report)}
     />;
   }
 
@@ -417,7 +418,7 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
         case "overview": return renderOverview();
         case "documents": return renderDocuments();
         case "operations": return renderOperations();
-        case "requirements": return queue?.status === "SKIPPED" && !startingWorkflow ? renderWorkflowSkipped() : ["FAILED", "BLOCKED"].includes(queue?.status ?? "") && !startingWorkflow ? renderWorkflowFailure() : renderRequirements();
+        case "requirements": return queue?.status === "SKIPPED" && !startingWorkflow ? renderWorkflowSkipped() : ["FAILED", "BLOCKED", "INTERRUPTED"].includes(queue?.status ?? "") && !startingWorkflow ? renderWorkflowFailure() : renderRequirements();
         case "cases": return renderCases();
         case "execution": return renderExecution();
         case "reports": return renderReports();

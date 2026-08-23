@@ -87,9 +87,9 @@ export function createExecutionActions(context: ExecutionActionContext) {
     }
   }
 
-  function exportReportHtml() {
-    if (!execution) return;
-    downloadReportHtml(execution, selectedProject, allFinalCases);
+  function exportReportHtml(report = execution) {
+    if (!report) return;
+    downloadReportHtml(report, selectedProject, allFinalCases);
     setMessage("测试报告已导出为 HTML 文件。");
   }
 
@@ -99,4 +99,3 @@ export function createExecutionActions(context: ExecutionActionContext) {
     exportReportHtml,
   };
 }
-

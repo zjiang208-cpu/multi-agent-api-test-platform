@@ -8,7 +8,7 @@ from uuid import uuid4
 from app.core.errors import HumanGateRequiredError, ResourceNotFoundError
 from app.executor.auth import AutomaticAuthenticationError, AutomaticAuthProvider
 from app.executor.http import HttpExecutor
-from app.models.execution import RunResult
+from app.models.execution import ExecutionResult, RunResult
 from app.models.reports import ReportSnapshot
 from app.models.projects import ProjectSettings
 from app.projects.service import ProjectService
@@ -33,6 +33,22 @@ def _expects_unauthorized(case) -> bool:
     return any(
         assertion.type == "status_code" and str(assertion.expected) in {"401", "403"}
         for assertion in case.assertions
+    )
+
+
+def _merge_auth_refresh_attempts(
+    previous: ExecutionResult,
+    current: ExecutionResult,
+) -> ExecutionResult:
+    offset = len(previous.attempts)
+    refreshed_attempts = [
+        attempt.model_copy(
+            update={"attempt_number": offset + index, "trigger": "auth_refresh"}
+        )
+        for index, attempt in enumerate(current.attempts, start=1)
+    ]
+    return current.model_copy(
+        update={"attempts": [*previous.attempts, *refreshed_attempts]}
     )
 
 
@@ -265,7 +281,15 @@ class BatchExecutionService:
                         auth_location=credentials.location,
                         auth_name=credentials.name,
                     )
-                    result = await executor.execute(case, settings)
+                    refreshed_result = await executor.execute(case, settings)
+                    result = _merge_auth_refresh_attempts(result, refreshed_result)
+            if (
+                result.api_operation_id is None
+                and final_cases.api_operation_id is not None
+            ):
+                result = result.model_copy(
+                    update={"api_operation_id": final_cases.api_operation_id}
+                )
             results.append(result)
         run = RunResult(
             run_id=f"run-{uuid4().hex}",
@@ -616,7 +640,8 @@ class BatchQueueExecutionService(BatchExecutionService):
                             auth_location=credentials.location,
                             auth_name=credentials.name,
                         )
-                        result = await executor.execute(case, settings)
+                        refreshed_result = await executor.execute(case, settings)
+                        result = _merge_auth_refresh_attempts(result, refreshed_result)
                 results.append(result.model_copy(update={"api_operation_id": operation_id}))
             run = RunResult(
                 run_id=f"run-{uuid4().hex}",

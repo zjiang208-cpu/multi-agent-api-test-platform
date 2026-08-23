@@ -8,7 +8,7 @@ import pytest
 
 from app.executor.http import HttpExecutor
 from app.models.cases import Assertion, RequestTemplate
-from app.models.execution import RunResult
+from app.models.execution import ExecutionAttempt, ExecutionResult, RunResult
 from app.models.projects import ProjectSettings
 from app.models.queue import ApiProcessingItem, ApiProcessingQueue
 from app.projects.service import ProjectService
@@ -17,6 +17,7 @@ from app.workflow.execution import (
     BatchExecutionService,
     BatchHumanGateService,
     BatchQueueExecutionService,
+    _merge_auth_refresh_attempts,
     HumanGateService,
 )
 from app.workflow.models import WorkflowRunSnapshot
@@ -89,6 +90,50 @@ def _persist_ready_workflow(tmp_path: Path):
     store.save_final_cases(final_cases)
     RequirementStore(tmp_path, project_id).save(snapshot.requirement)
     return project_id, operation, snapshot, workflow.project_service
+
+
+def test_auth_refresh_preserves_and_renumbers_attempt_history():
+    previous = ExecutionResult(
+        result_id="result-before-refresh",
+        case_id="CASE-AUTH",
+        requirement_id="REQ-AUTH",
+        status="failed",
+        method="GET",
+        url="http://127.0.0.1/items/1",
+        status_code=401,
+        attempts=[
+            ExecutionAttempt(
+                attempt_number=1,
+                outcome="response",
+                retryable=False,
+                status_code=401,
+                duration_ms=3,
+            )
+        ],
+    )
+    current = previous.model_copy(
+        update={
+            "result_id": "result-after-refresh",
+            "status": "passed",
+            "status_code": 200,
+            "attempts": [
+                ExecutionAttempt(
+                    attempt_number=1,
+                    outcome="response",
+                    retryable=False,
+                    status_code=200,
+                    duration_ms=4,
+                )
+            ],
+        }
+    )
+
+    merged = _merge_auth_refresh_attempts(previous, current)
+
+    assert merged.status == "passed"
+    assert [attempt.attempt_number for attempt in merged.attempts] == [1, 2]
+    assert [attempt.trigger for attempt in merged.attempts] == ["initial", "auth_refresh"]
+    assert [attempt.status_code for attempt in merged.attempts] == [401, 200]
 
 
 def test_human_gate_requires_explicit_side_effect_confirmation(tmp_path):
@@ -187,6 +232,12 @@ async def test_approved_batch_executes_and_auto_regression_checks_fingerprint(tm
     assert run.failed_count == 1
     assert report.total_cases == 2
     assert report.status == "mixed"
+    assert report.by_api[operation.operation_id] == {
+        "total": 2,
+        "passed": 1,
+        "failed": 1,
+        "error": 0,
+    }
 
     replayed_run, replayed_report = await execution.execute_manual(
         project_id, approval.approval_id

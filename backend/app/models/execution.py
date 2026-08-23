@@ -10,6 +10,29 @@ from app.models.projects import StrictModel
 ExecutionStatus = Literal["passed", "failed", "error", "skipped"]
 
 
+class ExecutionAttempt(StrictModel):
+    """单次受限 HTTP 请求尝试，不保存敏感载荷数据。"""
+
+    attempt_number: int = Field(ge=1, le=10)
+    trigger: Literal["initial", "retry", "auth_refresh"] = "initial"
+    outcome: Literal[
+        "response",
+        "timeout",
+        "policy_error",
+        "network_error",
+        "protocol_error",
+        "transport_error",
+        "request_error",
+        "invalid_request",
+    ]
+    retryable: bool = False
+    dispatched: bool | None = None
+    status_code: int | None = Field(default=None, ge=100, le=599)
+    duration_ms: float = Field(ge=0)
+    error_message: str | None = Field(default=None, max_length=1000)
+    started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class AssertionResult(StrictModel):
     assertion_id: str
     type: str | None = None
@@ -36,6 +59,7 @@ class ExecutionResult(StrictModel):
     response_body: Any | None = None
     duration_ms: float | None = Field(default=None, ge=0)
     assertion_results: list[AssertionResult] = Field(default_factory=list)
+    attempts: list[ExecutionAttempt] = Field(default_factory=list, max_length=10)
     error_category: str | None = None
     error_message: str | None = None
     started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

@@ -1,3 +1,7 @@
+import type { components as OpenApiComponents } from "./openapi.generated";
+
+type OpenApiSchema<Name extends keyof OpenApiComponents["schemas"]> = OpenApiComponents["schemas"][Name];
+
 export type ProviderState = "configured" | "not_configured" | "healthy" | "error";
 
 export interface ConfigStatus {
@@ -286,13 +290,25 @@ export interface AssertionResult {
   actual?: unknown;
 }
 
+export interface ExecutionAttempt {
+  attempt_number: number;
+  trigger: OpenApiSchema<"ExecutionAttempt">["trigger"];
+  outcome: OpenApiSchema<"ExecutionAttempt">["outcome"];
+  retryable: boolean;
+  dispatched?: boolean | null;
+  status_code?: number | null;
+  duration_ms: number;
+  error_message?: string | null;
+  started_at: string;
+}
+
 export interface ExecutionResult {
   result_id: string;
   case_id: string;
   case_title?: string | null;
   requirement_id: string;
   api_operation_id?: string | null;
-  status: "passed" | "failed" | "error" | "skipped";
+  status: OpenApiSchema<"ExecutionResult">["status"];
   method: string;
   url: string;
   status_code?: number | null;
@@ -300,6 +316,7 @@ export interface ExecutionResult {
   response_body?: unknown;
   duration_ms?: number | null;
   assertion_results: AssertionResult[];
+  attempts: ExecutionAttempt[];
   error_category?: string | null;
   error_message?: string | null;
   started_at: string;
@@ -309,6 +326,7 @@ export interface RunResult {
   run_id: string;
   project_id: string;
   requirement_id: string;
+  queue_run_id?: string | null;
   approval_id?: string | null;
   target_environment?: string | null;
   base_url?: string | null;
@@ -316,6 +334,8 @@ export interface RunResult {
   passed_count: number;
   failed_count: number;
   error_count: number;
+  started_at?: string;
+  completed_at?: string | null;
 }
 
 export interface ReportSnapshot {
@@ -323,15 +343,47 @@ export interface ReportSnapshot {
   run_id: string;
   project_id: string;
   requirement_id: string;
-  status: "passed" | "failed" | "error" | "mixed";
+  status: OpenApiSchema<"ReportSnapshot">["status"];
   total_cases: number;
   passed_cases: number;
   failed_cases: number;
   error_cases: number;
   assertion_total: number;
   assertion_failures: number;
+  attempt_total: number;
+  retried_case_count: number;
+  retry_attempt_count: number;
+  error_categories: Record<string, number>;
+  traceability: Record<string, number>;
+  failure_case_ids: string[];
   queue_run_id?: string | null;
   by_api?: Record<string, { total: number; passed: number; failed: number; error: number }>;
+  generated_at: string;
+}
+
+export interface ReportCountDelta {
+  total: number;
+  passed: number;
+  failed: number;
+  error: number;
+}
+
+export interface ReportComparison {
+  baseline_report_id: string;
+  current_report_id: string;
+  project_id: string;
+  baseline_status: ReportSnapshot["status"];
+  current_status: ReportSnapshot["status"];
+  total_cases_delta: number;
+  passed_cases_delta: number;
+  failed_cases_delta: number;
+  error_cases_delta: number;
+  assertion_failures_delta: number;
+  retry_attempts_delta: number;
+  newly_non_passing_case_ids: string[];
+  recovered_case_ids: string[];
+  still_non_passing_case_ids: string[];
+  by_api: Record<string, ReportCountDelta>;
   generated_at: string;
 }
 

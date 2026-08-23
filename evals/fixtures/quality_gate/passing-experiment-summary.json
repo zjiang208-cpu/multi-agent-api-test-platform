@@ -1,0 +1,25 @@
+{
+  "status": "ready",
+  "dataset": {
+    "dataset_id": "quality-gate-fixture",
+    "dataset_version": "1.0.0",
+    "expected_operation_ids": ["op-1"]
+  },
+  "run_count": 5,
+  "metrics": {
+    "coverage_recovery_rate": {"mean": 0.95, "pooled": {"numerator": 19, "denominator": 20}},
+    "defect_recovery_rate": {"mean": 0.90},
+    "exact_defect_recovery_rate": {"mean": 0.60},
+    "detection_rate": {"mean": 0.95},
+    "repair_success_rate": {"mean": 0.90},
+    "baseline_supplement_trigger_rate": {"mean": 0.20},
+    "clean_control_alarm_rate": {"mean": 0.0, "pooled": {"numerator": 0, "denominator": 5, "value": 0.0}}
+  },
+  "runs": [
+    {"run_id": "run-1", "report": "recovery-evaluation.json", "metrics": {"coverage_recovery_rate": {"value": 0.95}, "defect_recovery_rate": {"value": 0.90}, "exact_defect_recovery_rate": {"value": 0.60, "legacy_fallback": false}, "detection_rate": {"value": 0.95}, "repair_success_rate": {"value": 0.90}, "baseline_supplement_trigger_rate": {"value": 0.20}, "clean_control_alarm_rate": {"value": 0.0}}},
+    {"run_id": "run-2", "report": "recovery-evaluation.json", "metrics": {"coverage_recovery_rate": {"value": 0.95}, "defect_recovery_rate": {"value": 0.90}, "exact_defect_recovery_rate": {"value": 0.60, "legacy_fallback": false}, "detection_rate": {"value": 0.95}, "repair_success_rate": {"value": 0.90}, "baseline_supplement_trigger_rate": {"value": 0.20}, "clean_control_alarm_rate": {"value": 0.0}}},
+    {"run_id": "run-3", "report": "recovery-evaluation.json", "metrics": {"coverage_recovery_rate": {"value": 0.95}, "defect_recovery_rate": {"value": 0.90}, "exact_defect_recovery_rate": {"value": 0.60, "legacy_fallback": false}, "detection_rate": {"value": 0.95}, "repair_success_rate": {"value": 0.90}, "baseline_supplement_trigger_rate": {"value": 0.20}, "clean_control_alarm_rate": {"value": 0.0}}},
+    {"run_id": "run-4", "report": "recovery-evaluation.json", "metrics": {"coverage_recovery_rate": {"value": 0.95}, "defect_recovery_rate": {"value": 0.90}, "exact_defect_recovery_rate": {"value": 0.60, "legacy_fallback": false}, "detection_rate": {"value": 0.95}, "repair_success_rate": {"value": 0.90}, "baseline_supplement_trigger_rate": {"value": 0.20}, "clean_control_alarm_rate": {"value": 0.0}}},
+    {"run_id": "run-5", "report": "recovery-evaluation.json", "metrics": {"coverage_recovery_rate": {"value": 0.95}, "defect_recovery_rate": {"value": 0.90}, "exact_defect_recovery_rate": {"value": 0.60, "legacy_fallback": false}, "detection_rate": {"value": 0.95}, "repair_success_rate": {"value": 0.90}, "baseline_supplement_trigger_rate": {"value": 0.20}, "clean_control_alarm_rate": {"value": 0.0}}}
+  ]
+}

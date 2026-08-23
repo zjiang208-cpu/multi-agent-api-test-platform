@@ -97,18 +97,17 @@ response:
     restarted_client = TestClient(create_app(settings=settings))
     restarted_list = restarted_client.get(f"/api/projects/{project_id}/processing-queues")
     assert restarted_list.status_code == 200
-    assert restarted_list.json() == []
+    assert [item["run_id"] for item in restarted_list.json()] == [queue.json()["run_id"]]
     restarted_documents = restarted_client.get(
         f"/api/projects/{project_id}/requirement-documents"
     )
     assert restarted_documents.status_code == 200
-    assert restarted_documents.json() == []
+    assert [item["document_id"] for item in restarted_documents.json()] == [document_id]
     restarted_operations = restarted_client.get(f"/api/projects/{project_id}/operations")
     assert restarted_operations.status_code == 200
-    assert restarted_operations.json() == []
+    assert [item["operation_id"] for item in restarted_operations.json()] == ["get-item"]
 
-    # Restarting hides stale working data from automatic recovery; it does not
-    # destroy persisted artifacts that may still be useful for audit/debugging.
+    # 重启后，已持久化的需求、接口和队列状态仍然可见。
     persisted = restarted_client.get(
         f"/api/projects/{project_id}/processing-queues/{queue.json()['run_id']}"
     )

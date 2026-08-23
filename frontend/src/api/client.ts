@@ -1,4 +1,4 @@
-import type { ApiProcessingQueue, BatchExecutionApproval, BatchExecutionResponse, ConfigStatus, ExecutionApproval, FinalCaseSet, OperationContract, ParsedRequirementDocument, ProjectSettings, ReportSnapshot, RequirementDocument, RunResult, TestPointCollection, TestProject, WorkflowRunSnapshot } from "../types/api";
+import type { ApiProcessingQueue, BatchExecutionApproval, BatchExecutionResponse, ConfigStatus, ExecutionApproval, FinalCaseSet, OperationContract, ParsedRequirementDocument, ProjectSettings, ReportComparison, ReportSnapshot, RequirementDocument, RunResult, TestPointCollection, TestProject, WorkflowRunSnapshot } from "../types/api";
 
 const apiPrefix = "/api";
 
@@ -98,6 +98,16 @@ export const api = {
     request<BatchExecutionResponse>(`/projects/${projectId}/runs/auto-regress-batch`, { method: "POST", body: JSON.stringify({ approval_id: approvalId }) }, 120000),
   reports: (projectId: string) =>
     request<ReportSnapshot[]>(`/projects/${projectId}/reports`),
+  report: (projectId: string, reportId: string) =>
+    request<ReportSnapshot>(`/projects/${projectId}/reports/${reportId}`),
+  compareReports: (projectId: string, baselineReportId: string, currentReportId: string) =>
+    request<ReportComparison>(`/projects/${projectId}/reports/compare`, {
+      method: "POST",
+      body: JSON.stringify({
+        baseline_report_id: baselineReportId,
+        current_report_id: currentReportId,
+      }),
+    }),
   run: (projectId: string, runId: string) =>
     request<RunResult>(`/projects/${projectId}/runs/${runId}`),
 };

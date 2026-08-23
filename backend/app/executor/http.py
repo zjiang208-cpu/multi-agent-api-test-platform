@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
@@ -9,7 +10,7 @@ import httpx
 
 from app.assertions.engine import evaluate_assertion
 from app.models.cases import TestCase
-from app.models.execution import ExecutionResult
+from app.models.execution import ExecutionAttempt, ExecutionResult
 from app.models.projects import ProjectSettings
 from app.executor.policy import ExecutionPolicyError, TargetPolicy
 from app.providers.llm import resolve_secret_reference
@@ -47,6 +48,8 @@ class HttpExecutor:
         *,
         allow_remote_targets: bool = False,
         max_response_body_length: int = 12_000,
+        max_attempts: int = 2,
+        retry_backoff_seconds: float = 0.1,
         transport=None,
         auth_token: str | None = None,
         auth_prefix: str | None = None,
@@ -62,7 +65,32 @@ class HttpExecutor:
         self.auth_location = auth_location
         self.auth_name = auth_name
 
+        if not 1 <= max_attempts <= 3:
+            raise ValueError("max_attempts must be between 1 and 3")
+        if not 0 <= retry_backoff_seconds <= 10:
+            raise ValueError("retry_backoff_seconds must be between 0 and 10")
+        self.max_attempts = max_attempts
+        self.retry_backoff_seconds = retry_backoff_seconds
+
     async def execute(self, case: TestCase, settings: ProjectSettings) -> ExecutionResult:
+        attempts: list[ExecutionAttempt] = []
+        for attempt_number in range(1, self.max_attempts + 1):
+            result = await self._execute_once(case, settings)
+            retryable = self._is_retryable_result(case, result)
+            attempts.append(
+                self._attempt_from_result(
+                    result,
+                    attempt_number=attempt_number,
+                    retryable=retryable,
+                )
+            )
+            if not retryable or attempt_number == self.max_attempts:
+                return result.model_copy(update={"attempts": attempts})
+            if self.retry_backoff_seconds:
+                await asyncio.sleep(self.retry_backoff_seconds * attempt_number)
+        raise RuntimeError("HTTP retry loop ended without a result")
+
+    async def _execute_once(self, case: TestCase, settings: ProjectSettings) -> ExecutionResult:
         started = time.perf_counter()
         target = str(settings.sut_target.base_url).rstrip("/")
         url = target
@@ -144,12 +172,85 @@ class HttpExecutor:
         except httpx.TimeoutException:
             return self._error(case, url, "timeout", "request timed out", started)
         except ExecutionPolicyError as exc:
-            return self._error(case, url, "transport_error", str(exc), started)
-        except httpx.HTTPError:
+            return self._error(case, url, "policy_error", str(exc), started)
+        except httpx.NetworkError:
+            return self._error(case, url, "network_error", "HTTP network error", started)
+        except httpx.ProtocolError:
+            return self._error(case, url, "protocol_error", "HTTP protocol error", started)
+        except httpx.TransportError:
             return self._error(case, url, "transport_error", "HTTP transport error", started)
+        except httpx.HTTPError:
+            return self._error(case, url, "request_error", "HTTP request error", started)
         except ValueError:
-            return self._error(case, url, "transport_error", "invalid request configuration", started)
+            return self._error(
+                case, url, "invalid_request", "invalid request configuration", started
+            )
 
+    @staticmethod
+    def _attempt_from_result(
+        result: ExecutionResult,
+        *,
+        attempt_number: int,
+        retryable: bool,
+    ) -> ExecutionAttempt:
+        outcome = "response" if result.status_code is not None else (
+            result.error_category or "request_error"
+        )
+        if outcome == "invalid_request":
+            dispatched = False
+        elif outcome == "policy_error":
+            dispatched = None
+        else:
+            dispatched = True
+        return ExecutionAttempt(
+            attempt_number=attempt_number,
+            trigger="initial" if attempt_number == 1 else "retry",
+            outcome=outcome,
+            retryable=retryable,
+            dispatched=dispatched,
+            status_code=result.status_code,
+            duration_ms=result.duration_ms or 0,
+            error_message=result.error_message,
+            started_at=result.started_at,
+        )
+
+    @classmethod
+    def _is_retryable_result(
+        cls,
+        case: TestCase,
+        result: ExecutionResult,
+    ) -> bool:
+        if case.side_effect or case.request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+            return False
+        if result.error_category in {"timeout", "network_error", "protocol_error"}:
+            return True
+        if result.status_code in {502, 503, 504}:
+            return not cls._expects_status(case, result.status_code)
+        return False
+
+    @staticmethod
+    def _expects_status(case: TestCase, status_code: int) -> bool:
+        for assertion in case.assertions:
+            if assertion.type != "status_code":
+                continue
+            expected = assertion.expected
+            if (
+                assertion.operator == "between"
+                and isinstance(expected, list)
+                and len(expected) == 2
+            ):
+                try:
+                    return int(expected[0]) <= status_code <= int(expected[1])
+                except (TypeError, ValueError):
+                    return False
+            values = expected if isinstance(expected, list) else [expected]
+            for value in values:
+                try:
+                    if int(value) == status_code:
+                        return True
+                except (TypeError, ValueError):
+                    continue
+        return False
     def validate_target(self, base_url: str) -> None:
         """Validate a Human Gate target without sending a request."""
 

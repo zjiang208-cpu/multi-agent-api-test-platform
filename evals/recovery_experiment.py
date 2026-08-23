@@ -10,10 +10,12 @@ from typing import Any
 _METRICS = {
     "coverage_recovery_rate": "recovery_rate",
     "defect_recovery_rate": "defect_recovery_rate",
+    "exact_defect_recovery_rate": "exact_defect_recovery_rate",
     "detection_rate": "detection_rate",
     "supplement_target_recall": "supplement_target_recall",
     "repair_success_rate": "repair_success_rate",
     "final_validator_pass_rate": "final_validator_pass_rate",
+    "baseline_supplement_trigger_rate": "baseline_supplement_trigger_rate",
     "clean_control_alarm_rate": "clean_control_alarm_rate",
 }
 
@@ -31,23 +33,45 @@ def _load_ready_report(path: Path) -> dict[str, Any]:
     return payload
 
 
-def _metric_record(summary: dict[str, Any], metric_name: str, source_name: str) -> dict[str, Any]:
-    metric = summary.get(source_name)
-    if not isinstance(metric, dict) or metric.get("value") is None:
+def _metric_record(
+    summary: dict[str, Any],
+    metric_name: str,
+    source_name: str,
+    *,
+    allow_pending: bool = False,
+) -> dict[str, Any]:
+    fallback_sources = {"exact_defect_recovery_rate": "defect_recovery_rate"}
+    resolved_source = source_name
+    metric = summary.get(resolved_source)
+    if (not isinstance(metric, dict) or metric.get("value") is None) and metric_name in fallback_sources:
+        resolved_source = fallback_sources[metric_name]
+        metric = summary.get(resolved_source)
+    if not isinstance(metric, dict):
+        raise ValueError(f"metric {metric_name} is missing in report")
+    value = metric.get("value")
+    if value is None and not allow_pending:
         raise ValueError(f"metric {metric_name} is pending in report")
     return {
-        "value": float(metric["value"]),
+        "value": float(value) if value is not None else None,
         "numerator": int(metric.get("numerator", 0)),
         "denominator": int(metric.get("denominator", 0)),
+        "status": metric.get("status", "ready" if value is not None else "pending_input"),
+        "source": resolved_source,
+        "legacy_fallback": resolved_source != source_name,
     }
 
 
 def _dataset_identity(payload: dict[str, Any]) -> dict[str, Any]:
     source_summary = payload.get("source_summary") or {}
+    experiment = payload.get("experiment") or {}
     return {
         "dataset_id": payload.get("dataset_id"),
         "dataset_version": payload.get("dataset_version"),
         "expected_operation_ids": source_summary.get("expected_operation_ids", []),
+        "prompt_versions": experiment.get("prompt_versions", []),
+        "provider": experiment.get("provider"),
+        "model": experiment.get("model"),
+        "code_version": experiment.get("code_version"),
     }
 
 
@@ -56,7 +80,21 @@ def _same_dataset(left: dict[str, Any], right: dict[str, Any]) -> bool:
         left["dataset_id"] == right["dataset_id"]
         and left["dataset_version"] == right["dataset_version"]
         and left["expected_operation_ids"] == right["expected_operation_ids"]
+        and left["prompt_versions"] == right["prompt_versions"]
+        and left["provider"] == right["provider"]
+        and left["model"] == right["model"]
+        and left["code_version"] == right["code_version"]
     )
+
+def _run_id(path: Path, payload: dict[str, Any], index: int) -> str:
+    context = payload.get("experiment") or {}
+    explicit = context.get("run_id")
+    if explicit:
+        return str(explicit)
+    if path.stem not in {"recovery-evaluation", "report"}:
+        return path.stem
+    parent = path.parent.name
+    return parent or f"run-{index}"
 
 
 def build_experiment_report(
@@ -75,16 +113,27 @@ def build_experiment_report(
         raise ValueError("experiment runs must use the same dataset identity and operation set")
 
     runs: list[dict[str, Any]] = []
-    for path, payload in zip(report_paths, payloads):
+    run_ids: set[str] = set()
+    for index, (path, payload) in enumerate(zip(report_paths, payloads), start=1):
         summary = payload["recovery_summary"]
         metrics = {
-            output_name: _metric_record(summary, output_name, source_name)
+            output_name: _metric_record(
+                summary,
+                output_name,
+                source_name,
+                allow_pending=output_name == "clean_control_alarm_rate",
+            )
             for output_name, source_name in _METRICS.items()
         }
+        run_id = _run_id(path, payload, index)
+        if run_id in run_ids:
+            raise ValueError(f"experiment run_id must be unique: {run_id}")
+        run_ids.add(run_id)
         runs.append(
             {
-                "run_id": path.stem,
-                "report": str(path),
+                "run_id": run_id,
+                "report": path.name,
+                "report_directory": path.parent.name,
                 "generated_at": payload.get("generated_at"),
                 "metrics": metrics,
             }
@@ -92,17 +141,18 @@ def build_experiment_report(
 
     metrics_summary: dict[str, Any] = {}
     for metric_name in _METRICS:
-        values = [run["metrics"][metric_name]["value"] for run in runs]
+        run_values = [run["metrics"][metric_name]["value"] for run in runs]
+        ready_values = [value for value in run_values if value is not None]
         numerators = [run["metrics"][metric_name]["numerator"] for run in runs]
         denominators = [run["metrics"][metric_name]["denominator"] for run in runs]
         pooled_denominator = sum(denominators)
         pooled_numerator = sum(numerators)
         metrics_summary[metric_name] = {
-            "values": values,
-            "mean": statistics.fmean(values),
-            "stddev": statistics.pstdev(values) if len(values) > 1 else 0.0,
-            "min": min(values),
-            "max": max(values),
+            "values": run_values,
+            "mean": statistics.fmean(ready_values) if ready_values else None,
+            "stddev": statistics.pstdev(ready_values) if len(ready_values) > 1 else (0.0 if ready_values else None),
+            "min": min(ready_values) if ready_values else None,
+            "max": max(ready_values) if ready_values else None,
             "pooled": {
                 "numerator": pooled_numerator,
                 "denominator": pooled_denominator,

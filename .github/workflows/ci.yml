@@ -22,7 +22,26 @@ jobs:
       - name: Run backend tests with coverage
         run: python -m pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=75
 
+  backend-e2e:
+    name: 后端黑盒验收（无 LLM）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 安装后端依赖
+        run: python -m pip install -e ".[dev]"
+      - name: 运行审批、真实 HTTP、报告与重启恢复验收
+        env:
+          AI_TEST_LLM_ENABLED: "false"
+        run: python -m pytest -o addopts="" --basetemp .pytest-basetemp-e2e -q -m e2e tests/e2e/test_full_acceptance.py
+
   frontend:
+    name: 前端契约、组件测试与构建
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -34,7 +53,62 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install frontend dependencies
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 安装 OpenAPI 导出依赖
+        run: python -m pip install -e "../backend"
+      - name: 安装前端依赖
         run: npm ci
-      - name: Build frontend
+      - name: 生成前后端 OpenAPI 契约
+        env:
+          AI_TEST_LLM_ENABLED: "false"
+        run: |
+          python ../backend/scripts/export_openapi.py --output .openapi/openapi.json
+          npm run api:generate
+      - name: 检查 API 契约漂移
+        run: npm run api:check
+      - name: 运行报告中心测试与覆盖率门禁
+        run: npm run test:coverage
+      - name: 构建前端
         run: npm run build
+      - name: 上传前端覆盖率报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          if-no-files-found: error
+
+  browser-e2e:
+    name: 浏览器端到端验收（无 LLM）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 安装后端依赖
+        run: python -m pip install -e "../backend"
+      - name: 安装前端依赖
+        run: npm ci
+      - name: 安装 Chromium
+        run: npx playwright install --with-deps chromium
+      - name: 运行报告中心真实浏览器验收
+        env:
+          AI_TEST_LLM_ENABLED: "false"
+        run: npm run test:e2e
+      - name: 上传失败诊断材料
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: output/playwright/test-results
+          if-no-files-found: ignore
