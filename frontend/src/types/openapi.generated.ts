@@ -953,37 +953,7 @@ export interface components {
          *     ``http`` is the portable provider: it works with any HTTP service and
          *     requires only a login request, response extraction rule, and injection rule.
          */
-        "AuthProviderSettings-Input": {
-            /**
-             * Enabled
-             * @default false
-             */
-            enabled: boolean;
-            extract?: components["schemas"]["AuthExtractSpec"];
-            inject?: components["schemas"]["AuthInjectSpec"];
-            /**
-             * Kind
-             * @default http
-             * @enum {string}
-             */
-            kind: "http" | "sms";
-            login?: components["schemas"]["AuthRequestSpec"] | null;
-            negative_fixtures?: components["schemas"]["AuthNegativeFixtureSettings"];
-            sms?: components["schemas"]["SmsAuthSettings"];
-            /**
-             * Token Ttl Seconds
-             * @default 1800
-             */
-            token_ttl_seconds: number | null;
-        };
-        /**
-         * AuthProviderSettings
-         * @description Project-level authentication provider configuration.
-         *
-         *     ``http`` is the portable provider: it works with any HTTP service and
-         *     requires only a login request, response extraction rule, and injection rule.
-         */
-        "AuthProviderSettings-Output": {
+        AuthProviderSettings: {
             /**
              * Enabled
              * @default false
@@ -1681,21 +1651,8 @@ export interface components {
             target_environment: string;
         };
         /** ProjectSettings */
-        "ProjectSettings-Input": {
-            auth_provider?: components["schemas"]["AuthProviderSettings-Input"];
-            database?: components["schemas"]["DatabaseProfile"];
-            llm?: components["schemas"]["LlmProfile"];
-            /** Openapi Sources */
-            openapi_sources?: string[];
-            /** Requirement Sources */
-            requirement_sources?: string[];
-            /** Source Workspace */
-            source_workspace?: string | null;
-            sut_target: components["schemas"]["TargetSettings"];
-        };
-        /** ProjectSettings */
-        "ProjectSettings-Output": {
-            auth_provider?: components["schemas"]["AuthProviderSettings-Output"];
+        ProjectSettings: {
+            auth_provider?: components["schemas"]["AuthProviderSettings"];
             database?: components["schemas"]["DatabaseProfile"];
             llm?: components["schemas"]["LlmProfile"];
             /** Openapi Sources */
@@ -2394,7 +2351,7 @@ export interface components {
             name: string;
             /** Project Id */
             project_id: string;
-            settings: components["schemas"]["ProjectSettings-Output"];
+            settings: components["schemas"]["ProjectSettings"];
             /**
              * Updated At
              * Format: date-time
@@ -2410,7 +2367,7 @@ export interface components {
             description: string;
             /** Name */
             name: string;
-            settings: components["schemas"]["ProjectSettings-Input"];
+            settings: components["schemas"]["ProjectSettings"];
         };
         /** TestProjectUpdate */
         TestProjectUpdate: {
@@ -2418,7 +2375,7 @@ export interface components {
             description?: string | null;
             /** Name */
             name?: string | null;
-            settings?: components["schemas"]["ProjectSettings-Input"] | null;
+            settings?: components["schemas"]["ProjectSettings"] | null;
         };
         /** ValidationError */
         ValidationError: {
