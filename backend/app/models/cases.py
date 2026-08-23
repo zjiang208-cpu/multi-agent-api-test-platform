@@ -65,3 +65,11 @@ class CaseSet(StrictModel):
     cases: list[TestCase] = Field(default_factory=list, max_length=1000)
     prompt_version: str | None = None
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class CaseSetInput(CaseSet):
+    """接口请求使用的稳定用例集模型。"""
+
+
+class CaseSetOutput(CaseSet):
+    """接口响应使用的稳定用例集模型。"""

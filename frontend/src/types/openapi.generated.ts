@@ -1150,7 +1150,7 @@ export interface components {
         };
         /** CaseReviewRequest */
         CaseReviewRequest: {
-            cases: components["schemas"]["CaseSet-Input"];
+            cases: components["schemas"]["CaseSetInput"];
             /** Requirement Id */
             requirement_id: string;
         };
@@ -1159,7 +1159,7 @@ export interface components {
             reviewer_output: components["schemas"]["ReviewerAgentOutput"];
         };
         /** CaseSet */
-        "CaseSet-Input": {
+        CaseSet: {
             /** Cases */
             cases?: components["schemas"]["TestCase"][];
             /**
@@ -1174,8 +1174,30 @@ export interface components {
             /** Test Point Ids */
             test_point_ids?: string[];
         };
-        /** CaseSet */
-        "CaseSet-Output": {
+        /**
+         * CaseSetInput
+         * @description 接口请求使用的稳定用例集模型。
+         */
+        CaseSetInput: {
+            /** Cases */
+            cases?: components["schemas"]["TestCase"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at?: string;
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Requirement Id */
+            requirement_id: string;
+            /** Test Point Ids */
+            test_point_ids?: string[];
+        };
+        /**
+         * CaseSetOutput
+         * @description 接口响应使用的稳定用例集模型。
+         */
+        CaseSetOutput: {
             /** Cases */
             cases?: components["schemas"]["TestCase"][];
             /**
@@ -2432,7 +2454,7 @@ export interface components {
          * @description Durable result of the design workflow, including its human-gate input.
          */
         WorkflowRunSnapshot: {
-            draft_cases?: components["schemas"]["CaseSet-Output"] | null;
+            draft_cases?: components["schemas"]["CaseSet"] | null;
             /** Errors */
             errors?: string[];
             /** Events */
@@ -2785,7 +2807,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CaseSet-Input"];
+                "application/json": components["schemas"]["CaseSetInput"];
             };
         };
         responses: {
@@ -2795,7 +2817,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaseSet-Output"];
+                    "application/json": components["schemas"]["CaseSetOutput"];
                 };
             };
             /** @description Validation Error */
@@ -2862,7 +2884,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaseSet-Output"];
+                    "application/json": components["schemas"]["CaseSetOutput"];
                 };
             };
             /** @description Validation Error */

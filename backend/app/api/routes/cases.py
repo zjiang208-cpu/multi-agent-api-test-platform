@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.cases.store import CaseStore
 from app.cases.validator import validate_case
-from app.models.cases import CaseSet, TestCase
+from app.models.cases import CaseSet, CaseSetInput, CaseSetOutput, TestCase
 from app.models.evidence import EvidenceBundle, EvidenceFact
 from app.models.testpoints import TestPointCollection
 from app.projects.service import ProjectService
@@ -31,7 +31,7 @@ class CaseValidationResponse(BaseModel):
 
 class CaseReviewRequest(BaseModel):
     requirement_id: str = Field(min_length=1, max_length=200)
-    cases: CaseSet
+    cases: CaseSetInput
 
 
 class CaseReviewResponse(BaseModel):
@@ -110,8 +110,8 @@ async def review_cases(
     return CaseReviewResponse(reviewer_output=reviewer_output)
 
 
-@router.post("/save", response_model=CaseSet)
-async def save_cases(request: Request, project_id: str, payload: CaseSet) -> CaseSet:
+@router.post("/save", response_model=CaseSetOutput)
+async def save_cases(request: Request, project_id: str, payload: CaseSetInput) -> CaseSet:
     context(request, project_id, payload.requirement_id)
     CaseStore(request.app.state.settings.resolved_data_dir(), project_id).save(payload)
     return payload
@@ -156,7 +156,7 @@ async def approve_project_execution(
     )
 
 
-@router.get("/{requirement_id}", response_model=CaseSet)
+@router.get("/{requirement_id}", response_model=CaseSetOutput)
 async def get_cases(request: Request, project_id: str, requirement_id: str) -> CaseSet:
     project_service(request).get(project_id)
     return CaseStore(request.app.state.settings.resolved_data_dir(), project_id).get(requirement_id)
