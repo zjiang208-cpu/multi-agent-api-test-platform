@@ -179,9 +179,9 @@ $env:DEEPSEEK_API_KEY = "只在本机设置，不要提交到仓库"
 
 最近一次本地验证结果：
 
-- Backend：`200 passed, 2 deselected`（默认排除独立 E2E）
-- Backend coverage：`77%`（branch coverage，CI 门槛 `75%`）
-- Frontend：`3 passed`；报告中心新增模块行覆盖率 `95.20%`、分支覆盖率 `71.31%`，均通过 CI 门禁；`npm run build` 构建成功
+- Backend：`202 passed, 2 deselected`（默认排除独立 E2E）
+- Backend coverage：`76.82%`（Coverage.py 开启 branch coverage，CI 门槛 `75%`）
+- Frontend：`6 tests passed`；报告中心覆盖范围的行覆盖率 `94.65%`、分支覆盖率 `77.77%`，均通过 CI 门禁；`npm run build` 构建成功
 - Backend E2E：独立验证 Human Gate、真实 HTTP、断言、自动回归、报告对比和后端重启恢复，全程禁用 LLM；
 - Browser E2E：使用 Playwright 和独立固定数据目录，真实串联前端交互、后端报告接口、基线对比与重试明细，全程禁用 LLM；
 - CI：推送和 Pull Request 会分别执行后端单元测试、无 LLM 黑盒验收、OpenAPI 契约漂移检测、前端组件测试、前端覆盖率门禁、生产构建和 Chromium 浏览器验收；失败时归档截图与 trace，配置见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
@@ -232,6 +232,8 @@ npm run api:check
 - Ablation：对比 Designer、Reviewer、Supplement 和 Local Rules 变体。
 
 评测只对人工确认的 Ground Truth 计算质量指标，不使用 Reviewer 自评或 LLM-as-a-Judge 作为第一版核心指标。未完成标注时，报告保持 `pending_annotation`，不会编造分数；人工确认的模型漏测通过 `reviewed_missing_assertion_ids` 显式登记，仍按未匹配断言计入覆盖率分母。
+
+在 `baseline_v1` 的 10 个接口上，五轮重复 Recovery 实验共评估 120 个 Mutation 样本，合并测试点覆盖恢复率为 `94.17%（113/120）`，缺陷检测率为 `90.00%（108/120）`。单轮覆盖恢复率最低为 `87.50%`，且独立验证的 Clean Control 仍待补齐，因此结果只表述为“五轮平均/合并达到 90%+”，不表述为“每轮均达到 90%”或“质量门禁全面通过”。详细口径见 [`docs/recovery_experiments.md`](docs/recovery_experiments.md)。
 
 评测框架、数据契约和标注方式见 [`evals/README.md`](evals/README.md) 与 [`docs/evaluation.md`](docs/evaluation.md)。真实需求、业务数据、模型原始输出和评测报告只保留在本地忽略目录。
 

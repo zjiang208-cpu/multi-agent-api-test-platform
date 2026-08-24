@@ -1,27 +1,50 @@
-# Multi-Agent Workflow Recovery 三轮实验记录
+# Multi-Agent Workflow Recovery 五轮实验记录
 
 ## 1. 评测范围
 
 评测对象为 `Reviewer → Supplement Designer → Final Validator` 的缺陷恢复闭环。
-基线包含 10 个接口，每轮包含 10 个 `recovery_mutation` 样本和 10 个
-`recovery_control` 样本，共 20 个样本。
+数据集为 `baseline_v1`（版本 `1.1.0`），包含 10 个接口。每轮独立评估
+24 个 Mutation 样本和 10 个未变异 baseline 样本；五轮共形成 120 个 Mutation
+评估结果和 50 个 baseline 观察结果。
 
-## 2. 实验结果
+Mutation 覆盖删除用例、移除必填路径参数、删除全部断言和移除鉴权头等缺陷。
+`Coverage Recovery Rate` 按 Ground Truth Test Point 做 micro 统计，不能与结构化缺陷修复率混用。
 
-| 实验轮次 | 结果 | 报告指标 |
-| --- | ---: | --- |
-| 第一次 | 90% | `Coverage Recovery Rate` |
-| 第二次 | 80% | `Supplement Target Recall` |
-| 第三次 | 100% | `Coverage Recovery Rate` |
+## 2. 五轮结果
 
-三轮实验记录结果为：90%、80%、100%。
+| 轮次 | 测试点覆盖恢复率 | 缺陷恢复率 | 精确缺陷恢复率 | 缺陷检测率 | 补例目标召回率 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Run 1 | 87.50% | 79.17% | 33.33% | 87.50% | 83.33% |
+| Run 2 | 100.00% | 87.50% | 41.67% | 95.83% | 91.67% |
+| Run 3 | 95.83% | 87.50% | 41.67% | 91.67% | 87.50% |
+| Run 4 | 91.67% | 83.33% | 37.50% | 91.67% | 87.50% |
+| Run 5 | 95.83% | 70.83% | 37.50% | 83.33% | 79.17% |
 
-## 3. 本地证据
+| 汇总指标 | 五轮均值 | 合并结果 | 范围 |
+| --- | ---: | ---: | ---: |
+| 测试点覆盖恢复率 | 94.17% | 94.17%（113/120） | 87.50%～100.00% |
+| 缺陷恢复率 | 81.67% | 81.67%（98/120） | 70.83%～87.50% |
+| 精确缺陷恢复率 | 38.33% | 38.33%（46/120） | 33.33%～41.67% |
+| 缺陷检测率 | 90.00% | 90.00%（108/120） | 83.33%～95.83% |
+| 补例目标召回率 | 85.83% | 85.83%（103/120） | 79.17%～91.67% |
+| Final Validator 通过率 | 100.00% | 100.00%（120/120） | 100.00% |
 
-- 第一次报告：`evals/reports/baseline_v1/recovery/results/recovery-evaluation.json`
-- 第二次报告：`evals/reports/baseline_v1/recovery-current-20260821/results-v2/recovery-evaluation.json`
-- 第三次报告：`evals/reports/baseline_v1/recovery-current-20260821/results-v3/recovery-evaluation.json`
-- 10 接口基线报告：`evals/reports/baseline_v1/current-10-20260821.json`
+测试点覆盖恢复率的标准差为 4.25 个百分点。该结果说明五轮均值达到 90% 阈值，
+但 Run 1 的 87.50% 低于阈值，因此不能解释为“每轮均稳定达到 90%+”。
 
-完整历史说明和评测中间产物仅保存在本地 `evals/reports/archive-20260821/`，不纳入 GitHub
-公开材料。
+## 3. 质量门禁解释
+
+- 实验轮数、数据集身份、核心指标、报告完整性和合并分母检查均通过；
+- 五轮测试点覆盖恢复率均值达到 90%，但存在单轮低于阈值，门禁记录为 `warn`；
+- baseline 补例触发率为 28.00%（14/50），它反映未变异 Designer 草稿仍触发补例，不能解释为 Clean Control 假阳性率；
+- 当前缺少独立验证并标记为 `verified_clean` 的 Clean Control，`clean_control_alarm_rate` 保持 pending，因此质量门禁整体状态仍为 `fail`；
+- 简历可以写“五轮实验平均/合并测试点覆盖恢复率 94.17%”，不应写“每轮均为 90%+”或“评测门禁全面通过”。
+
+## 4. 本地证据
+
+- 五轮重算汇总：`evals/reports/baseline_v1/recovery-v5-multi-mutation-20260822/quality-gate-v2/recovery-experiment-summary.json`
+- 质量门禁结果：`evals/reports/baseline_v1/recovery-v5-multi-mutation-20260822/quality-gate-v2/quality-gate-result.json`
+- 单轮报告：上述实验目录下 `run-1` 至 `run-5` 的 `recovery-evaluation.json`
+
+真实需求、模型原始输出、单轮报告和中间产物仅保存在本地 `evals/reports/` 忽略目录，
+不纳入 GitHub。公开仓库只保留评测框架、口径说明和可复核的脱敏汇总结论。
