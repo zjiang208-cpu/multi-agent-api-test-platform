@@ -65,7 +65,19 @@ class ReviewerAgentOutput(StrictModel):
 
 
 FinalCaseStatus = Literal["READY", "NEEDS_CLARIFICATION"]
+ExecutionReadiness = Literal["READY", "NOT_EXECUTABLE"]
+QualityState = Literal["COMPLETE", "WITH_GAPS", "NEEDS_REVIEW"]
 ExecutionApprovalStatus = Literal["APPROVED", "RUNNING", "CONSUMED", "FAILED"]
+
+
+class CoverageSummary(StrictModel):
+    """Compact, non-ambiguous quality facts for a frozen Final Case Set."""
+
+    executable_case_count: int = Field(default=0, ge=0)
+    covered_test_point_count: int = Field(default=0, ge=0)
+    gap_count: int = Field(default=0, ge=0)
+    unresolved_question_count: int = Field(default=0, ge=0)
+    assembly_error_count: int = Field(default=0, ge=0)
 
 
 class FinalCaseSet(StrictModel):
@@ -80,6 +92,51 @@ class FinalCaseSet(StrictModel):
     unresolved_questions: list[str] = Field(default_factory=list, max_length=500)
     status: FinalCaseStatus
     assembly_errors: list[str] = Field(default_factory=list, max_length=500)
+    execution_readiness: ExecutionReadiness
+    quality_state: QualityState
+    coverage_summary: CoverageSummary
+
+    @model_validator(mode="before")
+    @classmethod
+    def derive_orthogonal_quality_fields(cls, value):
+        """Read V1 artifacts while keeping their original READY status intact."""
+
+        if not isinstance(value, dict):
+            return value
+        result = dict(value)
+        status = result.get("status")
+        gaps = list(result.get("remaining_gaps") or [])
+        questions = list(result.get("unresolved_questions") or [])
+        errors = list(result.get("assembly_errors") or [])
+        cases = list(result.get("cases") or [])
+        result.setdefault(
+            "execution_readiness",
+            "READY" if status == "READY" else "NOT_EXECUTABLE",
+        )
+        result.setdefault(
+            "quality_state",
+            "NEEDS_REVIEW" if questions else "WITH_GAPS" if gaps or errors else "COMPLETE",
+        )
+        covered_points = {
+            point_id
+            for case in cases
+            for point_id in (
+                case.get("test_point_ids", [])
+                if isinstance(case, dict)
+                else getattr(case, "test_point_ids", [])
+            )
+        }
+        result.setdefault(
+            "coverage_summary",
+            {
+                "executable_case_count": len(cases),
+                "covered_test_point_count": len(covered_points),
+                "gap_count": len(gaps),
+                "unresolved_question_count": len(questions),
+                "assembly_error_count": len(errors),
+            },
+        )
+        return result
 
 
 class RequirementApproval(StrictModel):
@@ -111,6 +168,10 @@ class ExecutionApproval(StrictModel):
     selected_case_count: int = Field(ge=1, le=2000)
     side_effect_case_ids: list[str] = Field(default_factory=list, max_length=2000)
     side_effects_confirmed: bool
+    quality_state: QualityState = "COMPLETE"
+    gap_count: int = Field(default=0, ge=0)
+    unresolved_question_count: int = Field(default=0, ge=0)
+    partial_coverage_confirmed: bool = False
     auto_regression_allowed: bool = True
     status: ExecutionApprovalStatus = "APPROVED"
     manual_run_id: str | None = None
@@ -128,6 +189,8 @@ class ExecutionApproval(StrictModel):
             raise ValueError("side_effect_case_ids must be selected cases")
         if self.side_effect_case_ids and not self.side_effects_confirmed:
             raise ValueError("side effects must be explicitly confirmed")
+        if self.quality_state != "COMPLETE" and not self.partial_coverage_confirmed:
+            raise ValueError("partial coverage or unresolved questions must be explicitly confirmed")
         if self.status == "CONSUMED" and (
             self.manual_run_id is None or self.manual_report_id is None
         ):
@@ -152,6 +215,10 @@ class BatchExecutionApproval(StrictModel):
     selected_case_count: int = Field(ge=1, le=5000)
     side_effect_case_ids: list[str] = Field(default_factory=list, max_length=5000)
     side_effects_confirmed: bool
+    quality_states: dict[str, QualityState] = Field(default_factory=dict, max_length=200)
+    gap_count: int = Field(default=0, ge=0)
+    unresolved_question_count: int = Field(default=0, ge=0)
+    partial_coverage_confirmed: bool = False
     auto_regression_allowed: bool = True
     status: ExecutionApprovalStatus = "APPROVED"
     manual_run_id: str | None = None
@@ -169,6 +236,8 @@ class BatchExecutionApproval(StrictModel):
             raise ValueError("side_effect_case_ids must be selected cases")
         if self.side_effect_case_ids and not self.side_effects_confirmed:
             raise ValueError("side effects must be explicitly confirmed")
+        if any(state != "COMPLETE" for state in self.quality_states.values()) and not self.partial_coverage_confirmed:
+            raise ValueError("partial coverage or unresolved questions must be explicitly confirmed")
         if self.status == "CONSUMED" and (
             self.manual_run_id is None or self.manual_report_id is None
         ):

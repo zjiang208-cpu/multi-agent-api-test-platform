@@ -1,6 +1,7 @@
 import { formatDate, assertionTarget, formatDetailValue, statusText } from "../app/platform";
 import type { PageKey } from "../app/platform";
 import { useReportHistory } from "../hooks/useReportHistory";
+import { ObservabilityPanel } from "./ObservabilityPanel";
 import type {
   BatchExecutionResponse,
   ExecutionAttempt,
@@ -158,6 +159,7 @@ export function ReportsPage({
       </div>}
     </div>
     {history.error && <div className="callout callout-danger" role="alert"><strong>报告中心暂时不可用</strong><p>{history.error}</p></div>}
+    <ObservabilityPanel projectId={projectId} />
     <ReportHistory
       reports={history.reports}
       selectedReportId={history.selectedReportId}

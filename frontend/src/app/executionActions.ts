@@ -18,6 +18,8 @@ export interface ExecutionActionContext {
   baseUrl: string;
   sideEffectCaseIds: string[];
   sideEffectsConfirmed: boolean;
+  qualityIssuesConfirmed?: boolean;
+  finalCaseSets?: import("../types/api").FinalCaseSet[];
   batchApproval: BatchExecutionApproval | null;
   execution: BatchExecutionResponse | null;
   allFinalCases: TestCase[];
@@ -36,6 +38,8 @@ export function createExecutionActions(context: ExecutionActionContext) {
     baseUrl,
     sideEffectCaseIds,
     sideEffectsConfirmed,
+    qualityIssuesConfirmed = false,
+    finalCaseSets = [],
     batchApproval,
     execution,
     allFinalCases,
@@ -57,6 +61,9 @@ export function createExecutionActions(context: ExecutionActionContext) {
         case_count: selectedCaseIds.length,
         side_effect_case_ids: sideEffectCaseIds,
         side_effects_confirmed: sideEffectsConfirmed,
+        partial_coverage_confirmed: finalCaseSets.some((item) => item.quality_state !== "COMPLETE")
+          ? qualityIssuesConfirmed
+          : false,
         auto_regression_allowed: true,
       });
       setBatchApproval(result);

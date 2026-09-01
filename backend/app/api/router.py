@@ -5,6 +5,7 @@ from app.api.routes.cases import router as cases_router
 from app.api.routes.documents import project_router as project_documents_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.operations import router as operations_router
+from app.api.routes.observability import router as observability_router
 from app.api.routes.queues import router as queues_router
 from app.api.routes.projects import router as projects_router
 from app.api.routes.requirements import router as requirements_router
@@ -20,6 +21,7 @@ api_router.include_router(documents_router)
 api_router.include_router(project_documents_router)
 api_router.include_router(projects_router)
 api_router.include_router(operations_router)
+api_router.include_router(observability_router)
 api_router.include_router(queues_router)
 api_router.include_router(requirements_router)
 api_router.include_router(reports_router)

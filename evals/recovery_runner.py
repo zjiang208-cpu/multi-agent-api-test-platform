@@ -24,7 +24,11 @@ from evals.input_audit import audit_input_payload
 from evals.models import EvalSample, GeneratedCase
 from evals.mutations.runtime import reviewer_result
 from evals.reviewer_runner import reviewer_telemetry
-from evals.recovery.models import RecoveryEvalSample, RecoveryMutationSpec
+from evals.recovery.models import (
+    CleanControlVerification,
+    RecoveryEvalSample,
+    RecoveryMutationSpec,
+)
 from evals.environment import hydrate_environment_from_project_config
 from evals.recovery.runtime import mutate_recovery_cases, reviewer_summary
 from evals.recovery.validation import canonical_operation_id
@@ -132,6 +136,7 @@ def run_recovery_sample(
     plan: dict[str, Any],
     data_dir: Path,
     mutation: RecoveryMutationSpec | None,
+    control_verification: CleanControlVerification | None = None,
     operation_id_aliases: dict[str, str] | None = None,
 ) -> RecoveryEvalSample:
     if mutation is not None:
@@ -149,7 +154,11 @@ def run_recovery_sample(
             raise ValueError("workflow snapshot lacks Recovery control input fields")
         draft_cases = snapshot.draft_cases.model_copy(deep=True)
         variant = "recovery_control"
-        sample_id = f"{base_sample.sample_id}__recovery-control"
+        sample_id = (
+            f"{base_sample.sample_id}__verified-clean-control"
+            if control_verification is not None
+            else f"{base_sample.sample_id}__recovery-control"
+        )
 
     state, telemetry, initial_review = _run_production_recovery(
         snapshot=snapshot,
@@ -185,13 +194,14 @@ def run_recovery_sample(
         final_remaining_gaps=list(final_cases.remaining_gaps) if final_cases else [],
         final_assembly_errors=list(final_cases.assembly_errors) if final_cases else [],
         mutation=mutation,
+        control_kind=(
+            "verified_clean" if control_verification is not None else "unmutated_baseline"
+        ),
+        control_verification=control_verification,
         telemetry=telemetry,
         metadata={
             "source": "local-redacted-production-recovery",
             "prompt_version": WORKFLOW_PROMPT_VERSION,
-            "control_kind": (
-                "unmutated_baseline" if mutation is None else "not_applicable"
-            ),
             "control_input_stage": (
                 "draft_cases" if mutation is None else "not_applicable"
             ),

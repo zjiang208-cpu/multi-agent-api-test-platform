@@ -40,6 +40,9 @@ def validate_recovery_suite(
     expected_operation_ids: set[str],
     *,
     operation_id_aliases: Mapping[str, str] | None = None,
+    dataset_id: str | None = None,
+    dataset_version: str | None = None,
+    dataset_manifest_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Validate suite completeness before calculating Recovery metrics."""
 
@@ -81,16 +84,47 @@ def validate_recovery_suite(
     for operation_id in sorted(expected & observed):
         operation_samples = by_operation[operation_id]
         controls = [sample for sample in operation_samples if sample.mutation is None]
+        baseline_controls = [
+            sample for sample in controls if sample.control_kind == "unmutated_baseline"
+        ]
+        clean_controls = [
+            sample for sample in controls if sample.control_kind == "verified_clean"
+        ]
         mutations = [sample for sample in operation_samples if sample.mutation is not None]
-        if len(controls) != 1:
+        if len(baseline_controls) != 1:
             issues.append(
                 {
-                    "type": "control_count_invalid",
+                    "type": "baseline_control_count_invalid",
                     "operation_id": operation_id,
-                    "count": len(controls),
+                    "count": len(baseline_controls),
                     "expected": 1,
                 }
             )
+        if len(clean_controls) > 1:
+            issues.append(
+                {
+                    "type": "verified_clean_control_count_invalid",
+                    "operation_id": operation_id,
+                    "count": len(clean_controls),
+                    "expected_maximum": 1,
+                }
+            )
+        for clean_control in clean_controls:
+            verification = clean_control.control_verification
+            expected_values = {
+                "dataset_id": dataset_id,
+                "dataset_version": dataset_version,
+                "dataset_manifest_sha256": dataset_manifest_sha256,
+            }
+            for field, expected_value in expected_values.items():
+                if expected_value is not None and getattr(verification, field) != expected_value:
+                    issues.append(
+                        {
+                            "type": "clean_control_dataset_mismatch",
+                            "operation_id": operation_id,
+                            "field": field,
+                        }
+                    )
         if not mutations:
             issues.append({"type": "mutation_missing", "operation_id": operation_id})
 
@@ -100,6 +134,14 @@ def validate_recovery_suite(
         "expected_operation_ids": sorted(expected),
         "observed_operation_ids": sorted(observed),
         "operation_id_aliases": aliases,
+        "baseline_control_count": sum(
+            sample.mutation is None and sample.control_kind == "unmutated_baseline"
+            for sample in samples
+        ),
+        "verified_clean_control_count": sum(
+            sample.mutation is None and sample.control_kind == "verified_clean"
+            for sample in samples
+        ),
         "alias_resolutions": {
             sample.operation_id: canonical_operation_id(sample.operation_id, aliases)
             for sample in samples

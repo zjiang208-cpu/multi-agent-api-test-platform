@@ -1,5 +1,7 @@
 # Current Architecture
 
+> **历史设计记录（Phase 0）**：本文描述迁移前的 Java/Spring 原型与当时的目标架构，不能作为当前 Python 实现、存储方式或测试指标的事实来源。当前状态统一见 [`../project-overview.md`](../project-overview.md)。
+
 > Architecture baseline and implementation status. The Python platform is an
 > independent project; no existing Java application or SUT source is modified
 > by it.

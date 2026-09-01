@@ -163,6 +163,15 @@ export interface FinalCaseSet {
   remaining_gaps: string[];
   unresolved_questions: string[];
   status: "READY" | "NEEDS_CLARIFICATION";
+  execution_readiness: "READY" | "NOT_EXECUTABLE";
+  quality_state: "COMPLETE" | "WITH_GAPS" | "NEEDS_REVIEW";
+  coverage_summary: {
+    executable_case_count: number;
+    covered_test_point_count: number;
+    gap_count: number;
+    unresolved_question_count: number;
+    assembly_error_count: number;
+  };
   assembly_errors: string[];
   source_document_id?: string | null;
   api_operation_id?: string | null;
@@ -255,6 +264,10 @@ export interface BatchExecutionApproval {
   selected_case_count: number;
   side_effect_case_ids: string[];
   side_effects_confirmed: boolean;
+  quality_states: Record<string, FinalCaseSet["quality_state"]>;
+  gap_count: number;
+  unresolved_question_count: number;
+  partial_coverage_confirmed: boolean;
   auto_regression_allowed: boolean;
   status: "APPROVED";
   approved_at: string;
@@ -273,6 +286,10 @@ export interface ExecutionApproval {
   selected_case_count: number;
   side_effect_case_ids: string[];
   side_effects_confirmed: boolean;
+  quality_state: FinalCaseSet["quality_state"];
+  gap_count: number;
+  unresolved_question_count: number;
+  partial_coverage_confirmed: boolean;
   auto_regression_allowed: boolean;
   status: "APPROVED";
   approved_at: string;
@@ -358,7 +375,28 @@ export interface ReportSnapshot {
   failure_case_ids: string[];
   queue_run_id?: string | null;
   by_api?: Record<string, { total: number; passed: number; failed: number; error: number }>;
+  quality_state?: FinalCaseSet["quality_state"] | null;
+  coverage_summary?: FinalCaseSet["coverage_summary"] | null;
+  remaining_gaps?: string[];
+  unresolved_questions?: string[];
   generated_at: string;
+}
+
+export interface AgentObservation {
+  calls: number;
+  successes: number;
+  failures: number;
+  repairs: number;
+  total_duration_ms: number;
+  average_duration_ms: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  reasoning_tokens: number;
+}
+
+export interface ObservabilitySummary {
+  workflow_count: number;
+  by_agent: Record<string, AgentObservation>;
 }
 
 export interface ReportCountDelta {

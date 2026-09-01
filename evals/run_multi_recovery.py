@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from evals.recovery.models import RecoveryEvalSample
+from evals.recovery.models import CleanControlVerification, RecoveryEvalSample
 from evals.recovery_runner import (
     _load_operation_aliases,
     _validate_inputs,
@@ -63,6 +63,7 @@ def run(
     snapshot_roots: list[Path],
     output_root: Path,
     operation_id_aliases: dict[str, str] | None = None,
+    clean_control_verifications_path: Path | None = None,
     dry_run: bool = False,
 ) -> int:
     loaded_environment_refs = hydrate_environment_from_project_config(snapshot_roots)
@@ -74,6 +75,17 @@ def run(
             )
         )
     base_samples, _ = load_samples(base_samples_path, require_redacted=True)
+    clean_verifications: dict[str, CleanControlVerification] = {}
+    if clean_control_verifications_path is not None:
+        raw = json.loads(clean_control_verifications_path.read_text(encoding="utf-8"))
+        records = raw.get("verifications", []) if isinstance(raw, dict) else []
+        for item in records:
+            verification = CleanControlVerification.model_validate(item)
+            if verification.operation_id in clean_verifications:
+                raise ValueError(
+                    f"duplicate clean-control verification: {verification.operation_id}"
+                )
+            clean_verifications[verification.operation_id] = verification
     output_root.mkdir(parents=True, exist_ok=True)
     result_root = output_root / "per-operation"
     all_samples: list[RecoveryEvalSample] = []
@@ -143,6 +155,18 @@ def run(
             mutation=None,
         )
         results = [control]
+        clean_verification = clean_verifications.get(base_sample.operation_id)
+        if clean_verification is not None:
+            results.append(
+                run_recovery_sample(
+                    snapshot=snapshot,
+                    base_sample=base_sample,
+                    plan=plan,
+                    data_dir=data_root,
+                    mutation=None,
+                    control_verification=clean_verification,
+                )
+            )
         for mutation in mutations:
             mutation_plan = {
                 **plan,
@@ -199,6 +223,7 @@ def main() -> int:
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--operation-aliases", type=Path)
+    parser.add_argument("--clean-control-verifications", type=Path)
     args = parser.parse_args()
     return run(
         base_samples_path=args.base_samples,
@@ -206,6 +231,7 @@ def main() -> int:
         snapshot_roots=args.snapshot_root,
         output_root=args.output_root,
         operation_id_aliases=_load_operation_aliases(args.operation_aliases),
+        clean_control_verifications_path=args.clean_control_verifications,
         dry_run=args.dry_run,
     )
 

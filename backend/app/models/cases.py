@@ -42,6 +42,8 @@ class Assertion(StrictModel):
 
 
 class TestCase(StrictModel):
+    __test__ = False
+
     case_id: str
     requirement_id: str
     test_point_ids: list[str] = Field(default_factory=list, max_length=100)

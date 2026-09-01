@@ -7,6 +7,8 @@ from uuid import uuid4
 from app.core.config import AppSettings
 from app.core.errors import DomainError, WorkflowRunError
 from app.models.projects import TestProject
+from app.observability.models import CorrelationContext
+from app.observability.service import ObservabilityStore
 from app.projects.service import ProjectService
 from app.providers.llm import (
     CallBudget,
@@ -82,11 +84,14 @@ class WorkflowService:
         input_document: str | None,
         include_optional_evidence: bool = False,
         workflow_id: str | None = None,
+        correlation_id: str | None = None,
+        queue_run_id: str | None = None,
     ) -> WorkflowRunSnapshot:
         """Run one API through NLU and stop at Human Gate #1."""
 
         project = self.project_service.get(project_id)
         workflow_id = workflow_id or f"workflow-{uuid4().hex}"
+        correlation_id = correlation_id or workflow_id
         graph = self._workflow_for(project)
         initial_state = {
             "workflow_id": workflow_id,
@@ -115,9 +120,14 @@ class WorkflowService:
                 metadata={
                     **self._metadata(project, input_document=input_document, input_document_id=input_document_id),
                     **self._telemetry_metadata(graph),
+                    "correlation_id": correlation_id,
+                    "queue_run_id": queue_run_id or "",
                 },
             )
             WorkflowStore(self.data_dir, project_id).save_run(snapshot)
+            self._save_observability(
+                graph, project_id, workflow_id, correlation_id, queue_run_id, snapshot.events
+            )
             raise WorkflowRunError(message) from exc
         snapshot = WorkflowRunSnapshot(
             workflow_id=workflow_id,
@@ -133,6 +143,8 @@ class WorkflowService:
             metadata={
                 **self._metadata(project, input_document=input_document, input_document_id=input_document_id),
                 **self._telemetry_metadata(graph),
+                "correlation_id": correlation_id,
+                "queue_run_id": queue_run_id or "",
             },
         )
         if snapshot.requirement:
@@ -140,6 +152,9 @@ class WorkflowService:
         if snapshot.test_points:
             TestPointStore(self.data_dir, project_id).save(snapshot.test_points)
         WorkflowStore(self.data_dir, project_id).save_run(snapshot)
+        self._save_observability(
+            graph, project_id, workflow_id, correlation_id, queue_run_id, snapshot.events
+        )
         return snapshot
 
     def approve_requirement(
@@ -233,6 +248,14 @@ class WorkflowService:
                 }
             )
             store.save_run(failed_snapshot)
+            self._save_observability(
+                graph,
+                project_id,
+                snapshot.workflow_id,
+                snapshot.metadata.get("correlation_id", snapshot.workflow_id),
+                snapshot.metadata.get("queue_run_id") or None,
+                failed_snapshot.events,
+            )
             raise WorkflowRunError(message) from exc
         completed = WorkflowRunSnapshot(
             workflow_id=snapshot.workflow_id,
@@ -261,6 +284,14 @@ class WorkflowService:
         store.save_run(completed)
         if completed.final_cases:
             store.save_final_cases(completed.final_cases)
+        self._save_observability(
+            graph,
+            project_id,
+            snapshot.workflow_id,
+            snapshot.metadata.get("correlation_id", snapshot.workflow_id),
+            snapshot.metadata.get("queue_run_id") or None,
+            completed.events,
+        )
         return completed
 
     @staticmethod
@@ -315,6 +346,34 @@ class WorkflowService:
     def _telemetry_metadata(graph) -> dict[str, str]:
         telemetry = getattr(graph, "telemetry", None)
         return telemetry.metadata() if telemetry is not None else {}
+
+    def _save_observability(
+        self,
+        graph,
+        project_id: str,
+        workflow_id: str,
+        correlation_id: str,
+        queue_run_id: str | None,
+        events: list[dict[str, str]],
+    ) -> None:
+        telemetry = getattr(graph, "telemetry", None)
+        if telemetry is None:
+            return
+        observation = telemetry.snapshot(
+            CorrelationContext(
+                correlation_id=correlation_id,
+                project_id=project_id,
+                workflow_id=workflow_id,
+                queue_run_id=queue_run_id,
+            ),
+            prompt_version=WORKFLOW_PROMPT_VERSION,
+            timeline=events,
+        )
+        ObservabilityStore(
+            self.data_dir,
+            project_id,
+            enabled=getattr(self.settings, "observability_enabled", True),
+        ).save_best_effort(observation)
 
     def get_run(self, project_id: str, workflow_id: str) -> WorkflowRunSnapshot:
         self.project_service.get(project_id)

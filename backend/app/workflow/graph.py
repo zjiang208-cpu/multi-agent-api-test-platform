@@ -3,9 +3,22 @@ from __future__ import annotations
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
+import warnings
 
-from langgraph.checkpoint.memory import MemorySaver
-from langgraph.graph import END, START, StateGraph
+from langchain_core._api.deprecation import LangChainPendingDeprecationWarning
+
+# langgraph-checkpoint 2.x creates a legacy Reviver at import time before an
+# application-supplied serializer can be injected. Keep this compatibility
+# filter local and exact so all other pending deprecations remain visible.
+with warnings.catch_warnings():
+    warnings.filterwarnings(
+        "ignore",
+        message=r"The default value of `allowed_objects` will change in a future version\..*",
+        category=LangChainPendingDeprecationWarning,
+        module=r"langgraph\.checkpoint\.base",
+    )
+    from langgraph.checkpoint.memory import MemorySaver
+    from langgraph.graph import END, START, StateGraph
 
 from app.core.errors import ResourceNotFoundError
 from app.evidence.providers.database import DatabaseSchemaEvidenceProvider

@@ -56,6 +56,7 @@ export default function App() {
   const [targetEnvironment, setTargetEnvironment] = useState("local");
   const [baseUrl, setBaseUrl] = useState("");
   const [sideEffectsConfirmed, setSideEffectsConfirmed] = useState(false);
+  const [qualityIssuesConfirmed, setQualityIssuesConfirmed] = useState(false);
   const [page, setPage] = useState<PageKey>(() => {
     const rememberedPage = window.sessionStorage.getItem("api-test-platform.page");
     return navItems.some((item) => item.key === rememberedPage) ? rememberedPage as PageKey : "overview";
@@ -213,6 +214,8 @@ export default function App() {
     baseUrl,
     sideEffectCaseIds,
     sideEffectsConfirmed,
+    qualityIssuesConfirmed,
+    finalCaseSets,
     batchApproval,
     execution,
     allFinalCases,
@@ -274,6 +277,7 @@ export default function App() {
     setBatchApproval,
     setExecution,
     setSideEffectsConfirmed,
+    setQualityIssuesConfirmed,
     setSelectedResult,
     setMessage,
   });
@@ -349,6 +353,7 @@ export default function App() {
     baseUrl,
     sideEffectCaseIds,
     sideEffectsConfirmed,
+    qualityIssuesConfirmed,
     execution,
     selectedResult,
     parseSuccess,
@@ -392,6 +397,7 @@ export default function App() {
     setTargetEnvironment,
     setBaseUrl,
     setSideEffectsConfirmed,
+    setQualityIssuesConfirmed,
     approveForExecution,
     executeApproved,
     setSelectedResult,

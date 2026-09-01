@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.models.projects import StrictModel
+from app.workflow.models import CoverageSummary, QualityState
 
 
 class ReportSnapshot(StrictModel):
@@ -28,6 +29,10 @@ class ReportSnapshot(StrictModel):
     traceability: dict[str, int] = Field(default_factory=dict)
     failure_case_ids: list[str] = Field(default_factory=list)
     by_api: dict[str, dict[str, int]] = Field(default_factory=dict)
+    quality_state: QualityState | None = None
+    coverage_summary: CoverageSummary | None = None
+    remaining_gaps: list[str] = Field(default_factory=list, max_length=1000)
+    unresolved_questions: list[str] = Field(default_factory=list, max_length=1000)
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 class ReportCountDelta(StrictModel):
     total: int = 0

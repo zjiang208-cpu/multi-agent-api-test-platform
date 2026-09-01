@@ -1,4 +1,4 @@
-import type { ApiProcessingQueue, BatchExecutionApproval, BatchExecutionResponse, ConfigStatus, ExecutionApproval, FinalCaseSet, OperationContract, ParsedRequirementDocument, ProjectSettings, ReportComparison, ReportSnapshot, RequirementDocument, RunResult, TestPointCollection, TestProject, WorkflowRunSnapshot } from "../types/api";
+import type { ApiProcessingQueue, BatchExecutionApproval, BatchExecutionResponse, ConfigStatus, ExecutionApproval, FinalCaseSet, OperationContract, ObservabilitySummary, ParsedRequirementDocument, ProjectSettings, ReportComparison, ReportSnapshot, RequirementDocument, RunResult, TestPointCollection, TestProject, WorkflowRunSnapshot } from "../types/api";
 
 const apiPrefix = "/api";
 
@@ -64,7 +64,7 @@ export const api = {
     request<WorkflowRunSnapshot>(`/projects/${projectId}/workflows/design`, { method: "POST", body: JSON.stringify({ operation_id: operationId, requirement_document: requirementDocument || null, requirement_document_id: requirementDocumentId || null }) }, 120000),
   workflowRun: (projectId: string, workflowId: string) =>
     request<WorkflowRunSnapshot>(`/projects/${projectId}/workflows/${workflowId}`),
-  approveWorkflow: (projectId: string, workflowId: string, payload: { final_case_set_id: string; target_environment: string; base_url: string; case_ids: string[]; case_count: number; side_effect_case_ids: string[]; side_effects_confirmed: boolean; auto_regression_allowed: boolean }) =>
+  approveWorkflow: (projectId: string, workflowId: string, payload: { final_case_set_id: string; target_environment: string; base_url: string; case_ids: string[]; case_count: number; side_effect_case_ids: string[]; side_effects_confirmed: boolean; partial_coverage_confirmed: boolean; auto_regression_allowed: boolean }) =>
     request<ExecutionApproval>(`/projects/${projectId}/workflows/${workflowId}/approve`, { method: "POST", body: JSON.stringify(payload) }),
   executeApproved: (projectId: string, approvalId: string) =>
     request<BatchExecutionResponse>(`/projects/${projectId}/runs/execute`, { method: "POST", body: JSON.stringify({ approval_id: approvalId }) }, 120000),
@@ -88,14 +88,16 @@ export const api = {
     request<FinalCaseSet[]>(`/projects/${projectId}/processing-queues/${runId}/final-cases`),
   projectFinalCases: (projectId: string) =>
     request<FinalCaseSet[]>(`/projects/${projectId}/cases/final`),
-  approveBatchExecution: (projectId: string, runId: string, payload: { target_environment: string; base_url: string; case_ids: string[]; case_count: number; side_effect_case_ids: string[]; side_effects_confirmed: boolean; auto_regression_allowed: boolean }) =>
+  approveBatchExecution: (projectId: string, runId: string, payload: { target_environment: string; base_url: string; case_ids: string[]; case_count: number; side_effect_case_ids: string[]; side_effects_confirmed: boolean; partial_coverage_confirmed: boolean; auto_regression_allowed: boolean }) =>
     request<BatchExecutionApproval>(`/projects/${projectId}/processing-queues/${runId}/approve-execution`, { method: "POST", body: JSON.stringify(payload) }),
-  approveProjectExecution: (projectId: string, payload: { target_environment: string; base_url: string; case_ids: string[]; case_count: number; side_effect_case_ids: string[]; side_effects_confirmed: boolean; auto_regression_allowed: boolean }) =>
+  approveProjectExecution: (projectId: string, payload: { target_environment: string; base_url: string; case_ids: string[]; case_count: number; side_effect_case_ids: string[]; side_effects_confirmed: boolean; partial_coverage_confirmed: boolean; auto_regression_allowed: boolean }) =>
     request<BatchExecutionApproval>(`/projects/${projectId}/cases/approve-execution`, { method: "POST", body: JSON.stringify(payload) }),
   executeBatch: (projectId: string, approvalId: string) =>
     request<BatchExecutionResponse>(`/projects/${projectId}/runs/execute-batch`, { method: "POST", body: JSON.stringify({ approval_id: approvalId }) }, 120000),
   autoRegressBatch: (projectId: string, approvalId: string) =>
     request<BatchExecutionResponse>(`/projects/${projectId}/runs/auto-regress-batch`, { method: "POST", body: JSON.stringify({ approval_id: approvalId }) }, 120000),
+  observability: (projectId: string) =>
+    request<ObservabilitySummary>(`/projects/${projectId}/observability`),
   reports: (projectId: string) =>
     request<ReportSnapshot[]>(`/projects/${projectId}/reports`),
   report: (projectId: string, reportId: string) =>

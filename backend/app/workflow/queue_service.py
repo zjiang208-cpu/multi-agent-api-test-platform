@@ -16,6 +16,7 @@ from app.workflow.models import WorkflowRunSnapshot
 from app.workflow.store import WorkflowStore
 from app.workflow.queue_store import QueueStore
 from app.workflow.project_cases import completed_project_cases
+from app.workflow.queue_transitions import skip_failed_current
 from app.workflow.service import WorkflowService
 
 
@@ -336,46 +337,9 @@ class SequentialQueueService:
             item = self._current_item(queue)
             if item.status != "FAILED":
                 raise WorkflowRunError("only a failed API can be skipped")
-            message = (
-                (reason or "").strip()
-                or (item.error_message or "").strip()
-                or "Skipped after clarification was required"
-            )
-            skipped = item.model_copy(
-                update={
-                    "status": "SKIPPED",
-                    "error_message": message[:2000],
-                }
-            )
-            queue = self._replace_current(queue, skipped)
-            next_index = queue.current_index + 1
-            if next_index >= len(queue.items):
-                has_completed = any(candidate.status == "COMPLETED" for candidate in queue.items)
-                terminal_status = "READY_WITH_SKIPS" if has_completed else "SKIPPED"
-                queue = queue.model_copy(
-                    update={
-                        "current_index": next_index,
-                        "status": terminal_status,
-                        "updated_at": datetime.now(timezone.utc),
-                    }
-                )
-            else:
-                next_item = queue.items[next_index].model_copy(
-                    update={
-                        "status": "NLU_RUNNING",
-                        "current_stage": "NLU",
-                        "workflow_id": None,
-                        "requirement_id": None,
-                        "requirement_version": None,
-                        "final_case_set_id": None,
-                        "error_message": None,
-                    }
-                )
-                queue = self._replace_item(queue, next_index, next_item).model_copy(
-                    update={"current_index": next_index, "status": "RUNNING"}
-                )
-            QueueStore(self.data_dir, project_id).save(queue)
-            return queue
+            transitioned = skip_failed_current(queue, reason)
+            QueueStore(self.data_dir, project_id).save(transitioned)
+            return transitioned
 
     def continue_after_skip(self, project_id: str, run_id: str) -> ApiProcessingQueue:
         """Start NLU for the next queue item after a skip transition."""
@@ -500,6 +464,8 @@ class SequentialQueueService:
                 item.api_operation_id,
                 input_document_id=queue.source_document_id,
                 input_document=document.content,
+                correlation_id=queue.run_id,
+                queue_run_id=queue.run_id,
             )
         except Exception as exc:
             failed = item.model_copy(update={"status": "FAILED", "error_message": str(exc)})

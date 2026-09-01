@@ -27,6 +27,7 @@ class AppSettings(BaseSettings):
     llm_api_key_ref: str | None = None
     llm_base_url: str | None = None
     max_projects: int = Field(default=100, ge=1, le=10_000)
+    observability_enabled: bool = True
     max_response_body_length: int = Field(default=12_000, ge=100, le=10_000_000)
 
     def resolved_data_dir(self) -> Path:

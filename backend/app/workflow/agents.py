@@ -5,11 +5,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Generic, TypeVar
+from uuid import uuid4
 
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import BaseModel
 
 from app.core.security import SAFE_FIXTURE_VALUE, is_sensitive_key, sanitize_text
+from app.observability.models import (
+    AgentObservation,
+    CorrelationContext,
+    TimelineStage,
+    WorkflowObservation,
+)
 from app.providers.llm import (
     CallBudget,
     LlmProvider,
@@ -82,6 +89,45 @@ class LlmTelemetry:
                     if value is not None:
                         metadata[f"{prefix}_{metric_name}"] = str(value)
         return metadata
+
+    def snapshot(
+        self,
+        context: CorrelationContext,
+        *,
+        prompt_version: str,
+        timeline: list[dict[str, str]],
+    ) -> WorkflowObservation:
+        """Build a metadata-only snapshot; prompts and outputs are not represented."""
+
+        agents: dict[str, AgentObservation] = {}
+        for stage in sorted({record.stage for record in self.records}):
+            records = [record for record in self.records if record.stage == stage]
+            total_duration = sum(record.duration_ms for record in records)
+            agents[stage] = AgentObservation(
+                calls=len(records),
+                successes=sum(record.status == "success" for record in records),
+                failures=sum(record.status != "success" for record in records),
+                repairs=sum(record.mode == "repair" for record in records),
+                total_duration_ms=total_duration,
+                average_duration_ms=round(total_duration / len(records)) if records else 0,
+                prompt_tokens=sum(record.prompt_tokens or 0 for record in records),
+                completion_tokens=sum(record.completion_tokens or 0 for record in records),
+                reasoning_tokens=sum(record.reasoning_tokens or 0 for record in records),
+            )
+        safe_timeline = [
+            TimelineStage(
+                node=str(event.get("node") or "unknown")[:120],
+                status=str(event.get("status") or "unknown")[:120],
+            )
+            for event in timeline[-100:]
+        ]
+        return WorkflowObservation(
+            observation_id=f"observation-{uuid4().hex}",
+            context=context,
+            prompt_version=prompt_version,
+            agents=agents,
+            timeline=safe_timeline,
+        )
 
 
 class StructuredLangChainAgent(Generic[T]):

@@ -223,6 +223,8 @@ class ProjectSettings(StrictModel):
 
 
 class TestProjectCreate(StrictModel):
+    __test__ = False
+
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
     settings: ProjectSettings
@@ -235,6 +237,8 @@ class TestProjectUpdate(StrictModel):
 
 
 class TestProject(StrictModel):
+    __test__ = False
+
     project_id: str
     name: str
     description: str

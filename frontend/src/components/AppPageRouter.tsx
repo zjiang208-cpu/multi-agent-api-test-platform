@@ -68,6 +68,7 @@ export interface PageRouterState {
   baseUrl: string;
   sideEffectCaseIds: string[];
   sideEffectsConfirmed: boolean;
+  qualityIssuesConfirmed: boolean;
   execution: BatchExecutionResponse | null;
   selectedResult: ExecutionResult | null;
   parseSuccess: ParseSuccessNotice | null;
@@ -110,6 +111,7 @@ export interface PageRouterActions {
   setTargetEnvironment: (value: string) => void;
   setBaseUrl: (value: string) => void;
   setSideEffectsConfirmed: (value: boolean) => void;
+  setQualityIssuesConfirmed: (value: boolean) => void;
   approveForExecution: () => void;
   executeApproved: (autoRegression?: boolean) => void;
   setSelectedResult: (result: ExecutionResult | null) => void;
@@ -164,6 +166,7 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
     baseUrl,
     sideEffectCaseIds,
     sideEffectsConfirmed,
+    qualityIssuesConfirmed,
     execution,
     selectedResult,
     parseSuccess,
@@ -205,6 +208,7 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
     setTargetEnvironment,
     setBaseUrl,
     setSideEffectsConfirmed,
+    setQualityIssuesConfirmed,
     approveForExecution,
     executeApproved,
     setSelectedResult,
@@ -385,11 +389,13 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
       baseUrl={baseUrl}
       sideEffectCaseIds={sideEffectCaseIds}
       sideEffectsConfirmed={sideEffectsConfirmed}
+      qualityIssuesConfirmed={qualityIssuesConfirmed}
       busy={busy}
       onNavigate={setPage}
       onTargetEnvironmentChange={setTargetEnvironment}
       onBaseUrlChange={setBaseUrl}
       onSideEffectsConfirmedChange={setSideEffectsConfirmed}
+      onQualityIssuesConfirmedChange={setQualityIssuesConfirmed}
       onApproveForExecution={() => void approveForExecution()}
       onExecuteApproved={(autoRegression) => void executeApproved(autoRegression)}
     />;

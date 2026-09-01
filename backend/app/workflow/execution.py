@@ -76,6 +76,7 @@ class HumanGateService:
         case_count: int,
         side_effect_case_ids: list[str],
         side_effects_confirmed: bool,
+        partial_coverage_confirmed: bool = False,
         auto_regression_allowed: bool = True,
     ) -> ExecutionApproval:
         self.project_service.get(project_id)
@@ -113,6 +114,10 @@ class HumanGateService:
             raise HumanGateRequiredError("side-effect case ids must be unique")
         if expected_side_effects and not side_effects_confirmed:
             raise HumanGateRequiredError("side-effecting cases require explicit confirmation")
+        if final_cases.quality_state != "COMPLETE" and not partial_coverage_confirmed:
+            raise HumanGateRequiredError(
+                "partial coverage or unresolved questions require explicit confirmation"
+            )
         try:
             approval = ExecutionApproval(
                 approval_id=f"approval-{uuid4().hex}",
@@ -127,6 +132,10 @@ class HumanGateService:
                 selected_case_count=case_count,
                 side_effect_case_ids=side_effect_case_ids,
                 side_effects_confirmed=side_effects_confirmed,
+                quality_state=final_cases.quality_state,
+                gap_count=final_cases.coverage_summary.gap_count,
+                unresolved_question_count=final_cases.coverage_summary.unresolved_question_count,
+                partial_coverage_confirmed=partial_coverage_confirmed,
                 auto_regression_allowed=auto_regression_allowed,
                 approved_at=datetime.now(timezone.utc),
             )
@@ -305,7 +314,7 @@ class BatchExecutionService:
             completed_at=datetime.now(timezone.utc),
         )
         RunStore(self.data_dir, project_id).save(run)
-        report = ReportService.build(run)
+        report = ReportService.build(run, final_case_sets=[final_cases])
         ReportStore(self.data_dir, project_id).save(report)
         return run, report
 
@@ -415,6 +424,7 @@ class BatchHumanGateService:
         case_count: int,
         side_effect_case_ids: list[str],
         side_effects_confirmed: bool,
+        partial_coverage_confirmed: bool = False,
         auto_regression_allowed: bool = True,
     ) -> BatchExecutionApproval:
         self.project_service.get(project_id)
@@ -446,6 +456,7 @@ class BatchHumanGateService:
             case_count=case_count,
             side_effect_case_ids=side_effect_case_ids,
             side_effects_confirmed=side_effects_confirmed,
+            partial_coverage_confirmed=partial_coverage_confirmed,
             auto_regression_allowed=auto_regression_allowed,
         )
 
@@ -459,6 +470,7 @@ class BatchHumanGateService:
         case_count: int,
         side_effect_case_ids: list[str],
         side_effects_confirmed: bool,
+        partial_coverage_confirmed: bool = False,
         auto_regression_allowed: bool = True,
     ) -> BatchExecutionApproval:
         self.project_service.get(project_id)
@@ -482,6 +494,7 @@ class BatchHumanGateService:
             case_count=case_count,
             side_effect_case_ids=side_effect_case_ids,
             side_effects_confirmed=side_effects_confirmed,
+            partial_coverage_confirmed=partial_coverage_confirmed,
             auto_regression_allowed=auto_regression_allowed,
         )
 
@@ -500,6 +513,7 @@ class BatchHumanGateService:
         case_count: int,
         side_effect_case_ids: list[str],
         side_effects_confirmed: bool,
+        partial_coverage_confirmed: bool,
         auto_regression_allowed: bool,
     ) -> BatchExecutionApproval:
         try:
@@ -518,6 +532,13 @@ class BatchHumanGateService:
             raise HumanGateRequiredError("all selected side-effecting cases must be listed")
         if expected_side_effects and not side_effects_confirmed:
             raise HumanGateRequiredError("side-effecting cases require explicit confirmation")
+        quality_states = {
+            final.final_case_set_id: final.quality_state for final in final_sets
+        }
+        if any(state != "COMPLETE" for state in quality_states.values()) and not partial_coverage_confirmed:
+            raise HumanGateRequiredError(
+                "partial coverage or unresolved questions require explicit confirmation"
+            )
         approval = BatchExecutionApproval(
             approval_id=f"batch-approval-{uuid4().hex}",
             queue_run_id=queue_run_id,
@@ -533,6 +554,10 @@ class BatchHumanGateService:
             selected_case_count=case_count,
             side_effect_case_ids=side_effect_case_ids,
             side_effects_confirmed=side_effects_confirmed,
+            quality_states=quality_states,
+            gap_count=sum(final.coverage_summary.gap_count for final in final_sets),
+            unresolved_question_count=sum(final.coverage_summary.unresolved_question_count for final in final_sets),
+            partial_coverage_confirmed=partial_coverage_confirmed,
             auto_regression_allowed=auto_regression_allowed,
             approved_at=datetime.now(timezone.utc),
         )
@@ -658,7 +683,7 @@ class BatchQueueExecutionService(BatchExecutionService):
                 completed_at=datetime.now(timezone.utc),
             )
             RunStore(self.data_dir, project_id).save(run)
-            report = ReportService.build(run)
+            report = ReportService.build(run, final_case_sets=final_sets)
             ReportStore(self.data_dir, project_id).save(report)
         except Exception:
             if not auto_regression:

@@ -29,6 +29,7 @@ class HumanGateApprovalRequest(BaseModel):
     case_count: int = Field(ge=1, le=2000)
     side_effect_case_ids: list[str] = Field(default_factory=list, max_length=2000)
     side_effects_confirmed: bool = False
+    partial_coverage_confirmed: bool = False
     auto_regression_allowed: bool = True
 
 
@@ -89,5 +90,6 @@ async def approve_workflow_for_execution(
         case_count=payload.case_count,
         side_effect_case_ids=payload.side_effect_case_ids,
         side_effects_confirmed=payload.side_effects_confirmed,
+        partial_coverage_confirmed=payload.partial_coverage_confirmed,
         auto_regression_allowed=payload.auto_regression_allowed,
     )

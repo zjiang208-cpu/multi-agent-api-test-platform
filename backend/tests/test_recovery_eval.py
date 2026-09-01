@@ -5,7 +5,12 @@ import json
 from app.models.cases import Assertion, CaseSet, RequestTemplate, TestCase as BackendTestCase
 from evals.graders.recovery import aggregate_recovery, grade_recovery
 from evals.models import GeneratedCase, GeneratedReviewerOutput
-from evals.recovery.models import RecoveryEvalSample, RecoveryMutationSpec
+from evals.recovery.models import (
+    CleanControlVerification,
+    RecoveryEvalSample,
+    RecoveryMutationSpec,
+    recovery_case_set_sha256,
+)
 from evals.recovery.runtime import mutate_recovery_cases
 from evals.recovery.validation import validate_recovery_suite
 from evals.recovery_experiment import build_experiment_report
@@ -93,13 +98,26 @@ def test_recovery_grader_does_not_count_unexpected_supplement_as_recovery():
 
 
 def test_recovery_aggregate_reports_clean_control_alarm_rate():
+    clean_case = _case("CASE-1", "TP-1")
     control = RecoveryEvalSample(
         sample_id="control",
         operation_id="op-1",
         variant="recovery_control",
         reviewer_output=GeneratedReviewerOutput(),
+        original_cases=[clean_case],
+        mutated_cases=[clean_case],
         supplemental_cases=[],
-        metadata={"control_kind": "verified_clean"},
+        control_kind="verified_clean",
+        control_verification=CleanControlVerification(
+            verification_record_id="review-op-1",
+            operation_id="op-1",
+            dataset_id="dataset",
+            dataset_version="1.0.0",
+            dataset_manifest_sha256="a" * 64,
+            case_set_sha256=recovery_case_set_sha256([clean_case]),
+            reviewer_ids=["reviewer-a", "reviewer-b"],
+            verified_at="2026-08-20T00:00:00Z",
+        ),
         final_status="READY",
     )
     mutation = RecoveryEvalSample(
@@ -287,7 +305,10 @@ def test_recovery_suite_validation_rejects_duplicate_controls():
     result = validate_recovery_suite([control, duplicate], {"op-1"})
 
     assert result["status"] == "pending_input"
-    assert any(issue["type"] == "control_count_invalid" for issue in result["issues"])
+    assert any(
+        issue["type"] == "baseline_control_count_invalid"
+        for issue in result["issues"]
+    )
 
 
 def _ready_recovery_report(rate: float) -> dict:

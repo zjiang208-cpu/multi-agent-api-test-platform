@@ -171,9 +171,7 @@ def grade_recovery(sample: RecoveryEvalSample) -> dict[str, Any]:
 
     if sample.mutation is None:
         unexpected = sorted(supplement_points)
-        control_kind = str(
-            sample.metadata.get("control_kind") or "unmutated_baseline"
-        )
+        control_kind = sample.control_kind
         is_verified_clean = control_kind == "verified_clean"
         return {
             "status": "ready",

@@ -26,6 +26,7 @@ export interface ExecutionStateContext {
   setBatchApproval: StateSetter<BatchExecutionApproval | null>;
   setExecution: StateSetter<BatchExecutionResponse | null>;
   setSideEffectsConfirmed: StateSetter<boolean>;
+  setQualityIssuesConfirmed: StateSetter<boolean>;
   setSelectedResult: StateSetter<ExecutionResult | null>;
   setMessage: StateSetter<string>;
 }
@@ -43,6 +44,7 @@ export function useExecutionState({
   setBatchApproval,
   setExecution,
   setSideEffectsConfirmed,
+  setQualityIssuesConfirmed,
   setSelectedResult,
   setMessage,
 }: ExecutionStateContext) {
@@ -52,6 +54,7 @@ export function useExecutionState({
     setBatchApproval(null);
     setExecution(null);
     setSideEffectsConfirmed(false);
+    setQualityIssuesConfirmed(false);
   }, [workflowId, finalCaseSetId, finalCaseSetsLength]);
   useEffect(() => {
     const queueRunId = queue?.run_id;

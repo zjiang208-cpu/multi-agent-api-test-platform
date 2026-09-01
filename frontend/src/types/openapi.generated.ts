@@ -180,6 +180,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/observability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Observability */
+        get: operations["get_project_observability_api_projects__project_id__observability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/operations": {
         parameters: {
             query?: never;
@@ -766,6 +783,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentObservation */
+        AgentObservation: {
+            /**
+             * Average Duration Ms
+             * @default 0
+             */
+            average_duration_ms: number;
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Completion Tokens
+             * @default 0
+             */
+            completion_tokens: number;
+            /**
+             * Failures
+             * @default 0
+             */
+            failures: number;
+            /**
+             * Prompt Tokens
+             * @default 0
+             */
+            prompt_tokens: number;
+            /**
+             * Reasoning Tokens
+             * @default 0
+             */
+            reasoning_tokens: number;
+            /**
+             * Repairs
+             * @default 0
+             */
+            repairs: number;
+            /**
+             * Successes
+             * @default 0
+             */
+            successes: number;
+            /**
+             * Total Duration Ms
+             * @default 0
+             */
+            total_duration_ms: number;
+        };
         /** ApiProcessingItem */
         ApiProcessingItem: {
             /** Api Operation Id */
@@ -1050,12 +1115,26 @@ export interface components {
             execution_updated_at?: string | null;
             /** Final Case Set Ids */
             final_case_set_ids: string[];
+            /**
+             * Gap Count
+             * @default 0
+             */
+            gap_count: number;
             /** Manual Report Id */
             manual_report_id?: string | null;
             /** Manual Run Id */
             manual_run_id?: string | null;
+            /**
+             * Partial Coverage Confirmed
+             * @default false
+             */
+            partial_coverage_confirmed: boolean;
             /** Project Id */
             project_id: string;
+            /** Quality States */
+            quality_states?: {
+                [key: string]: "COMPLETE" | "WITH_GAPS" | "NEEDS_REVIEW";
+            };
             /** Queue Run Id */
             queue_run_id: string;
             /** Queue Run Ids */
@@ -1084,6 +1163,11 @@ export interface components {
             status: "APPROVED" | "RUNNING" | "CONSUMED" | "FAILED";
             /** Target Environment */
             target_environment: string;
+            /**
+             * Unresolved Question Count
+             * @default 0
+             */
+            unresolved_question_count: number;
         };
         /** BatchExecutionApprovalRequest */
         BatchExecutionApprovalRequest: {
@@ -1098,6 +1182,11 @@ export interface components {
             case_count: number;
             /** Case Ids */
             case_ids: string[];
+            /**
+             * Partial Coverage Confirmed
+             * @default false
+             */
+            partial_coverage_confirmed: boolean;
             /** Side Effect Case Ids */
             side_effect_case_ids?: string[];
             /**
@@ -1192,6 +1281,37 @@ export interface components {
             errors: string[];
             /** Valid */
             valid: boolean;
+        };
+        /**
+         * CoverageSummary
+         * @description Compact, non-ambiguous quality facts for a frozen Final Case Set.
+         */
+        CoverageSummary: {
+            /**
+             * Assembly Error Count
+             * @default 0
+             */
+            assembly_error_count: number;
+            /**
+             * Covered Test Point Count
+             * @default 0
+             */
+            covered_test_point_count: number;
+            /**
+             * Executable Case Count
+             * @default 0
+             */
+            executable_case_count: number;
+            /**
+             * Gap Count
+             * @default 0
+             */
+            gap_count: number;
+            /**
+             * Unresolved Question Count
+             * @default 0
+             */
+            unresolved_question_count: number;
         };
         /** DatabaseProfile */
         DatabaseProfile: {
@@ -1305,12 +1425,28 @@ export interface components {
             execution_updated_at?: string | null;
             /** Final Case Set Id */
             final_case_set_id: string;
+            /**
+             * Gap Count
+             * @default 0
+             */
+            gap_count: number;
             /** Manual Report Id */
             manual_report_id?: string | null;
             /** Manual Run Id */
             manual_run_id?: string | null;
+            /**
+             * Partial Coverage Confirmed
+             * @default false
+             */
+            partial_coverage_confirmed: boolean;
             /** Project Id */
             project_id: string;
+            /**
+             * Quality State
+             * @default COMPLETE
+             * @enum {string}
+             */
+            quality_state: "COMPLETE" | "WITH_GAPS" | "NEEDS_REVIEW";
             /** Requirement Fingerprint */
             requirement_fingerprint: string;
             /** Requirement Id */
@@ -1331,6 +1467,11 @@ export interface components {
             status: "APPROVED" | "RUNNING" | "CONSUMED" | "FAILED";
             /** Target Environment */
             target_environment: string;
+            /**
+             * Unresolved Question Count
+             * @default 0
+             */
+            unresolved_question_count: number;
             /** Workflow Id */
             workflow_id: string;
         };
@@ -1426,8 +1567,19 @@ export interface components {
             assembly_errors?: string[];
             /** Cases */
             cases?: components["schemas"]["TestCase"][];
+            coverage_summary: components["schemas"]["CoverageSummary"];
+            /**
+             * Execution Readiness
+             * @enum {string}
+             */
+            execution_readiness: "READY" | "NOT_EXECUTABLE";
             /** Final Case Set Id */
             final_case_set_id: string;
+            /**
+             * Quality State
+             * @enum {string}
+             */
+            quality_state: "COMPLETE" | "WITH_GAPS" | "NEEDS_REVIEW";
             /** Remaining Gaps */
             remaining_gaps?: string[];
             /** Requirement Fingerprint */
@@ -1464,6 +1616,11 @@ export interface components {
             case_ids: string[];
             /** Final Case Set Id */
             final_case_set_id: string;
+            /**
+             * Partial Coverage Confirmed
+             * @default false
+             */
+            partial_coverage_confirmed: boolean;
             /** Side Effect Case Ids */
             side_effect_case_ids?: string[];
             /**
@@ -1497,6 +1654,18 @@ export interface components {
              * @default openai_compatible
              */
             provider: string;
+        };
+        /** ObservabilityAggregate */
+        ObservabilityAggregate: {
+            /** By Agent */
+            by_agent?: {
+                [key: string]: components["schemas"]["AgentObservation"];
+            };
+            /**
+             * Workflow Count
+             * @default 0
+             */
+            workflow_count: number;
         };
         /** OperationContract */
         OperationContract: {
@@ -1640,6 +1809,11 @@ export interface components {
             case_count: number;
             /** Case Ids */
             case_ids: string[];
+            /**
+             * Partial Coverage Confirmed
+             * @default false
+             */
+            partial_coverage_confirmed: boolean;
             /** Side Effect Case Ids */
             side_effect_case_ids?: string[];
             /**
@@ -1796,6 +1970,7 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            coverage_summary?: components["schemas"]["CoverageSummary"] | null;
             /** Error Cases */
             error_cases: number;
             /** Error Categories */
@@ -1815,8 +1990,12 @@ export interface components {
             passed_cases: number;
             /** Project Id */
             project_id: string;
+            /** Quality State */
+            quality_state?: ("COMPLETE" | "WITH_GAPS" | "NEEDS_REVIEW") | null;
             /** Queue Run Id */
             queue_run_id?: string | null;
+            /** Remaining Gaps */
+            remaining_gaps?: string[];
             /** Report Id */
             report_id: string;
             /** Requirement Id */
@@ -1844,6 +2023,8 @@ export interface components {
             traceability?: {
                 [key: string]: number;
             };
+            /** Unresolved Questions */
+            unresolved_questions?: string[];
         };
         /** RequestTemplate */
         RequestTemplate: {
@@ -2842,6 +3023,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseSetOutput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_observability_api_projects__project_id__observability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservabilityAggregate"];
                 };
             };
             /** @description Validation Error */

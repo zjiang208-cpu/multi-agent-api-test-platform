@@ -179,9 +179,9 @@ $env:DEEPSEEK_API_KEY = "只在本机设置，不要提交到仓库"
 
 最近一次本地验证结果：
 
-- Backend：`202 passed, 2 deselected`（默认排除独立 E2E）
-- Backend coverage：`76.82%`（Coverage.py 开启 branch coverage，CI 门槛 `75%`）
-- Frontend：`6 tests passed`；报告中心覆盖范围的行覆盖率 `94.65%`、分支覆盖率 `77.77%`，均通过 CI 门禁；`npm run build` 构建成功
+- Backend：`241 passed`（默认通过 marker 排除独立 E2E），Pytest 收集阶段零 Warning；
+- Backend coverage：综合覆盖率继续通过 CI 的 `75%` 门槛，并对 10 个高风险模块设置独立行/分支覆盖率下限；
+- Frontend P0：`17 tests passed`；P1 非 LLM 状态与可观测性新增 `3 tests passed`；纳入 `App.tsx`、`AppPageRouter.tsx`、主要 Actions/Hooks 和报告中心后的 P0 行覆盖率 `67.81%`、分支覆盖率 `66.22%`、函数覆盖率 `51.04%`；`npm run build` 构建成功；
 - Backend E2E：独立验证 Human Gate、真实 HTTP、断言、自动回归、报告对比和后端重启恢复，全程禁用 LLM；
 - Browser E2E：使用 Playwright 和独立固定数据目录，真实串联前端交互、后端报告接口、基线对比与重试明细，全程禁用 LLM；
 - CI：推送和 Pull Request 会分别执行后端单元测试、无 LLM 黑盒验收、OpenAPI 契约漂移检测、前端组件测试、前端覆盖率门禁、生产构建和 Chromium 浏览器验收；失败时归档截图与 trace，配置见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
@@ -207,6 +207,13 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+在仓库根目录可运行优化总门禁：
+
+```powershell
+python scripts\run_p0_suite.py
+python scripts\run_p1_non_llm_suite.py
+```
+
 前后端接口模型发生变化后，先重新导出并生成契约：
 
 ```powershell
@@ -228,7 +235,7 @@ npm run api:check
 - Designer：Test Point Coverage、Assertion Coverage、Executable Case Rate 和 Duplicate Rate；
 - Reviewer：通过删除用例、删除断言、重复用例和 Expected 篡改等 Mutation 计算 Gap Recall/Precision；进一步通过缺陷注入评估缺陷识别、补例恢复和结构化修复能力；
 - Telemetry：聚合首轮成功、Repair/Retry、阶段耗时和 Token 使用；
-- Recovery：基于已验证清洁对照组（verified clean control）、未变异基线与多类 Mutation，分别评估误报、补例触发、缺陷检测、测试点覆盖恢复、结构化缺陷恢复及多轮稳定性；
+- Recovery：支持将带双人复核记录、数据集版本和用例指纹的 verified clean control 与未变异 baseline、多类 Mutation 分开统计；当前真实 clean control 标注仍待补齐，不用测试夹具冒充实测结果；
 - Ablation：对比 Designer、Reviewer、Supplement 和 Local Rules 变体。
 
 评测只对人工确认的 Ground Truth 计算质量指标，不使用 Reviewer 自评或 LLM-as-a-Judge 作为第一版核心指标。未完成标注时，报告保持 `pending_annotation`，不会编造分数；人工确认的模型漏测通过 `reviewed_missing_assertion_ids` 显式登记，仍按未匹配断言计入覆盖率分母。
@@ -250,6 +257,8 @@ npm run api:check
 
 ## 项目文档
 
+- [`docs/project-overview.md`](docs/project-overview.md)：项目功能、架构、成熟度、评测结果、限制与演进方向总览
+- [`docs/optimization-roadmap.md`](docs/optimization-roadmap.md)：当前优化项的收益、风险、投入、优先级与验收标准
 - [`docs/workflow.md`](docs/workflow.md)：完整产品流程、截图索引和部署说明
 - [`docs/architecture/current-architecture.md`](docs/architecture/current-architecture.md)：当前架构与实现边界
 - [`SECURITY.md`](SECURITY.md)：安全基线

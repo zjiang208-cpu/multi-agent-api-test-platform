@@ -5,11 +5,16 @@ from uuid import uuid4
 
 from app.models.execution import RunResult
 from app.models.reports import ReportComparison, ReportCountDelta, ReportSnapshot
+from app.workflow.models import CoverageSummary, FinalCaseSet
 
 
 class ReportService:
     @staticmethod
-    def build(run: RunResult) -> ReportSnapshot:
+    def build(
+        run: RunResult,
+        *,
+        final_case_sets: list[FinalCaseSet] | None = None,
+    ) -> ReportSnapshot:
         total_assertions = sum(len(item.assertion_results) for item in run.results)
         failed_assertions = sum(
             sum(not assertion.passed for assertion in item.assertion_results)
@@ -37,6 +42,27 @@ class ReportService:
             status = "error"
         else:
             status = "mixed"
+        final_case_sets = final_case_sets or []
+        quality_rank = {"COMPLETE": 0, "WITH_GAPS": 1, "NEEDS_REVIEW": 2}
+        quality_state = (
+            max(
+                (item.quality_state for item in final_case_sets),
+                key=quality_rank.__getitem__,
+            )
+            if final_case_sets
+            else None
+        )
+        coverage_summary = (
+            CoverageSummary(
+                executable_case_count=sum(item.coverage_summary.executable_case_count for item in final_case_sets),
+                covered_test_point_count=sum(item.coverage_summary.covered_test_point_count for item in final_case_sets),
+                gap_count=sum(item.coverage_summary.gap_count for item in final_case_sets),
+                unresolved_question_count=sum(item.coverage_summary.unresolved_question_count for item in final_case_sets),
+                assembly_error_count=sum(item.coverage_summary.assembly_error_count for item in final_case_sets),
+            )
+            if final_case_sets
+            else None
+        )
         return ReportSnapshot(
             report_id=f"report-{uuid4().hex}",
             run_id=run.run_id,
@@ -61,6 +87,10 @@ class ReportService:
             },
             failure_case_ids=[item.case_id for item in run.results if item.status != "passed"],
             by_api=ReportService._by_api(run),
+            quality_state=quality_state,
+            coverage_summary=coverage_summary,
+            remaining_gaps=list(dict.fromkeys(gap for item in final_case_sets for gap in item.remaining_gaps)),
+            unresolved_questions=list(dict.fromkeys(question for item in final_case_sets for question in item.unresolved_questions)),
         )
 
     @staticmethod

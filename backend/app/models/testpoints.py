@@ -14,6 +14,8 @@ TestPointSource = Literal["requirement", "evidence", "reviewer"]
 
 
 class TestPoint(StrictModel):
+    __test__ = False
+
     point_id: str = Field(default_factory=lambda: f"TP-{uuid4().hex}")
     requirement_id: str
     title: str = Field(min_length=1, max_length=500)
@@ -27,6 +29,8 @@ class TestPoint(StrictModel):
 
 
 class TestPointCollection(StrictModel):
+    __test__ = False
+
     requirement_id: str
     requirement_version: int = Field(ge=1)
     points: list[TestPoint] = Field(default_factory=list, max_length=1000)

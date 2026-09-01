@@ -55,8 +55,16 @@ export function TestCasesPage({
           const selectedCount = set.cases.filter((item) => selectedCaseIds.includes(item.case_id)).length;
           const allSetCasesSelected = set.cases.length > 0 && selectedCount === set.cases.length;
           const someSetCasesSelected = selectedCount > 0 && !allSetCasesSelected;
+          const qualityLabel = set.execution_readiness === "NOT_EXECUTABLE"
+            ? "不可执行"
+            : set.quality_state === "COMPLETE"
+              ? "覆盖完整"
+              : set.quality_state === "WITH_GAPS"
+                ? "可执行但仍有缺口"
+                : "可执行但需要复核";
           return <details className="case-accordion" key={set.final_case_set_id}>
-            <summary><input className="case-set-checkbox" type="checkbox" aria-label={`选择 ${operationLabel} 的全部用例`} checked={allSetCasesSelected} ref={(node) => { if (node) node.indeterminate = someSetCasesSelected; }} onClick={(event) => event.stopPropagation()} onChange={() => toggleCaseSet(set)} disabled={caseSelectionLocked} /><span className="case-summary-copy"><strong>{operationLabel}</strong><small>{set.cases.length} 条用例 · 已选择 {selectedCount} 条</small></span><span className="status-badge status-ready">用例已生成</span></summary>
+            <summary><input className="case-set-checkbox" type="checkbox" aria-label={`选择 ${operationLabel} 的全部用例`} checked={allSetCasesSelected} ref={(node) => { if (node) node.indeterminate = someSetCasesSelected; }} onClick={(event) => event.stopPropagation()} onChange={() => toggleCaseSet(set)} disabled={caseSelectionLocked} /><span className="case-summary-copy"><strong>{operationLabel}</strong><small>{set.cases.length} 条用例 · 已选择 {selectedCount} 条</small></span><span className={`status-badge ${set.quality_state === "COMPLETE" ? "status-ready" : "status-warning"}`}>{qualityLabel}</span></summary>
+            {(set.remaining_gaps.length > 0 || set.unresolved_questions.length > 0) && <div className="callout callout-warning"><strong>{qualityLabel}</strong>{set.remaining_gaps.map((gap) => <p key={gap}>{gap}</p>)}{set.unresolved_questions.map((question) => <p key={question}>{question}</p>)}</div>}
             <div className="table-wrap"><table><thead><tr><th className="check-col">选择</th><th>用例</th><th>分类</th><th>预期行为</th><th>副作用</th></tr></thead><tbody>{set.cases.map((testCase) => <tr key={testCase.case_id}><td className="check-col"><input type="checkbox" aria-label={`选择用例 ${testCase.title}`} checked={selectedCaseIds.includes(testCase.case_id)} onChange={() => toggleCase(testCase.case_id)} disabled={caseSelectionLocked} /></td><td><strong>{testCase.title}</strong><small className="table-subtext">{testCase.case_id}</small></td><td>{testCase.category}</td><td className="expected-cell">{testCase.expected_behavior}</td><td>{testCase.side_effect ? <span className="status-badge status-warning">需确认</span> : <span className="status-badge status-neutral">无</span>}</td></tr>)}</tbody></table></div>
           </details>;
         })}</div>

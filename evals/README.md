@@ -78,4 +78,4 @@ Recovery 的修复率分成两个口径：`defect_recovery_rate` / `repair_succe
 
 未变异的 Designer 草稿属于 baseline，不自动等于“干净样本”。`baseline_supplement_trigger_rate` 表示 Reviewer / Supplement 在这种自然基线上触发补例的比例，可反映基线缺口与重复修复，但不能直接解释为假阳性。
 
-只有通过独立验证并在样本 metadata 中标记 `control_kind: verified_clean` 的对照样本，才进入 `clean_control_alarm_rate`。缺少此类样本时该指标保持 pending，质量门禁会明确失败为“缺少经验证 Clean Control”，不会把 baseline trigger 冒充误报率。
+只有样本显式使用 `control_kind: verified_clean`，并携带结构化 `control_verification`（至少两名不同复核者、数据集 ID/版本/manifest SHA-256、操作 ID、用例集 SHA-256 和复核时间）时，才进入 `clean_control_alarm_rate`。旧的 `metadata.control_kind` 不具备认证效力；用例或数据集指纹变化会使验证失败。缺少真实复核记录时该指标保持 pending，质量门禁会明确失败为“缺少经验证 Clean Control”，不会把 baseline trigger 或测试夹具冒充误报率。

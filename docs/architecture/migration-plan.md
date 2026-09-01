@@ -1,5 +1,7 @@
 # Java to Python Migration Plan
 
+> **历史设计记录（Phase 0）**：迁移主体已经完成。本文保留用于解释早期决策，不代表当前实现状态；当前能力和限制统一见 [`../project-overview.md`](../project-overview.md)。
+
 > This is the proposed plan after Phase 0 analysis. It is intentionally staged:
 > architecture confirmation is a gate before production code migration.
 
@@ -11,7 +13,7 @@ Python project. The current sequence is:
 ```text
 document parser -> evidence retriever -> NLU Requirement + Test Points
 -> Designer -> semantic Reviewer
--> optional bounded Designer supplement -> final Reviewer -> Final Cases
+-> optional bounded Designer supplement -> local final validation and assembly -> Final Cases
 -> Human Gate -> batch Executor -> Assertion Engine -> Report
 ```
 
@@ -39,7 +41,7 @@ LangGraph: Designer Agent
         ↓
 LangGraph: semantic Reviewer Agent
         ↓ optional, at most once
-LangGraph: Designer supplement + final Reviewer
+LangGraph: Designer supplement + local final validation and assembly
         ↓
 Final Test Cases → READY
         ↓

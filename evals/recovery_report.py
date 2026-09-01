@@ -86,6 +86,9 @@ def build_report(dataset_path: Path, input_path: Path, *, experiment_context: di
         samples,
         expected,
         operation_id_aliases=getattr(manifest, "operation_id_aliases", {}),
+        dataset_id=manifest.dataset_id,
+        dataset_version=manifest.version,
+        dataset_manifest_sha256=_sha256(dataset_path),
     )
     reports = [
         {
