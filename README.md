@@ -179,7 +179,7 @@ $env:DEEPSEEK_API_KEY = "只在本机设置，不要提交到仓库"
 
 最近一次本地验证结果：
 
-- Backend：`241 passed`（默认通过 marker 排除独立 E2E），Pytest 收集阶段零 Warning；
+- Backend：`254 passed`（默认通过 marker 排除独立 E2E），Pytest 收集阶段零 Warning；
 - Backend coverage：综合覆盖率继续通过 CI 的 `75%` 门槛，并对 10 个高风险模块设置独立行/分支覆盖率下限；
 - Frontend P0：`17 tests passed`；P1 非 LLM 状态与可观测性新增 `3 tests passed`；纳入 `App.tsx`、`AppPageRouter.tsx`、主要 Actions/Hooks 和报告中心后的 P0 行覆盖率 `67.81%`、分支覆盖率 `66.22%`、函数覆盖率 `51.04%`；`npm run build` 构建成功；
 - Backend E2E：独立验证 Human Gate、真实 HTTP、断言、自动回归、报告对比和后端重启恢复，全程禁用 LLM；

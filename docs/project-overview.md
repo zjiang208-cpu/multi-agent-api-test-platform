@@ -100,7 +100,9 @@ Final Case Set 现在使用两个正交维度：`execution_readiness` 表示是�
 - 每个接口独立完成 NLU、需求确认、设计和审查；
 - 队列采用单 Worker 严格顺序运行，避免并行模型调用导致状态混乱；
 - 失败或阻塞时可重试、复用已经保存的 NLU 结果，或跳过当前接口；
+- 跳过转换和缓存 NLU 重试资格/状态构造已提取为无存储、无网络依赖的纯策略，队列服务继续负责锁和持久化；
 - 后端重启会把执行中的队列标记为 `INTERRUPTED`，保留现场并允许安全重试；
+- 单接口与批量执行统一通过 Report Finalizer 保存 Run、构建质量报告并保存 Report，审批重放仍由执行服务读取历史工件；
 - 已完成接口的最终用例会累计到项目级用例库。
 
 ### 4.6 Human Gate 人工闸门
@@ -421,7 +423,7 @@ Ground Truth 和生成结果映射需要人工确认。框架不把语义相似�
 
 ### 13.1 最近一次本地验证
 
-- Backend：`241 passed`，默认通过 marker 排除独立 E2E，Pytest 收集阶段零 Warning；
+- Backend：`254 passed`，默认通过 marker 排除独立 E2E，Pytest 收集阶段零 Warning；
 - Backend 综合覆盖率通过 `75%` CI 门槛，10 个高风险模块另有独立行/分支覆盖率下限；
 - Frontend P0：`17 tests passed`；P1 非 LLM 新增 `3 tests passed`；
 - 核心工作台统计范围（App、页面路由、主要 Actions/Hooks、报告中心）行覆盖率 `67.81%`、分支覆盖率 `66.22%`、函数覆盖率 `51.04%`；

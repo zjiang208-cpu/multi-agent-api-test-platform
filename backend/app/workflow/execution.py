@@ -12,7 +12,6 @@ from app.models.execution import ExecutionResult, RunResult
 from app.models.reports import ReportSnapshot
 from app.models.projects import ProjectSettings
 from app.projects.service import ProjectService
-from app.reports.service import ReportService
 from app.reports.store import ReportStore
 from app.requirements.requirement_store import RequirementStore
 from app.requirements.yaml_store import ArtifactError
@@ -21,6 +20,7 @@ from app.workflow.fingerprint import requirement_fingerprint
 from app.workflow.models import BatchExecutionApproval, ExecutionApproval, FinalCaseSet, WorkflowRunSnapshot
 from app.workflow.queue_store import QueueStore
 from app.workflow.project_cases import completed_project_cases
+from app.workflow.report_finalizer import ExecutionReportFinalizer
 from app.workflow.store import WorkflowStore
 
 
@@ -161,9 +161,11 @@ class BatchExecutionService:
         max_response_body_length: int = 12_000,
         executor: HttpExecutor | None = None,
         auth_provider: AutomaticAuthProvider | None = None,
+        report_finalizer: ExecutionReportFinalizer | None = None,
     ) -> None:
         self.project_service = project_service
         self.data_dir = Path(data_dir)
+        self.report_finalizer = report_finalizer or ExecutionReportFinalizer(self.data_dir)
         self.allow_remote_targets = allow_remote_targets
         self.max_response_body_length = max_response_body_length
         self.executor = executor
@@ -313,9 +315,11 @@ class BatchExecutionService:
             error_count=sum(item.status == "error" for item in results),
             completed_at=datetime.now(timezone.utc),
         )
-        RunStore(self.data_dir, project_id).save(run)
-        report = ReportService.build(run, final_case_sets=[final_cases])
-        ReportStore(self.data_dir, project_id).save(report)
+        report = self.report_finalizer.finalize(
+            project_id,
+            run,
+            final_case_sets=[final_cases],
+        )
         return run, report
 
     def _load_approval(self, project_id: str, approval_id: str) -> ExecutionApproval:
@@ -682,9 +686,11 @@ class BatchQueueExecutionService(BatchExecutionService):
                 error_count=sum(item.status == "error" for item in results),
                 completed_at=datetime.now(timezone.utc),
             )
-            RunStore(self.data_dir, project_id).save(run)
-            report = ReportService.build(run, final_case_sets=final_sets)
-            ReportStore(self.data_dir, project_id).save(report)
+            report = self.report_finalizer.finalize(
+                project_id,
+                run,
+                final_case_sets=final_sets,
+            )
         except Exception:
             if not auto_regression:
                 self._finish_batch_approval(project_id, approval_id, status="FAILED")

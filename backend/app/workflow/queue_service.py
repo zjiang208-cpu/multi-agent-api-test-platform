@@ -16,6 +16,10 @@ from app.workflow.models import WorkflowRunSnapshot
 from app.workflow.store import WorkflowStore
 from app.workflow.queue_store import QueueStore
 from app.workflow.project_cases import completed_project_cases
+from app.workflow.queue_retry_policy import (
+    plan_cached_design_retry,
+    transition_cached_design_retry,
+)
 from app.workflow.queue_transitions import skip_failed_current
 from app.workflow.service import WorkflowService
 
@@ -245,79 +249,21 @@ class SequentialQueueService:
         run_id: str,
     ) -> tuple[ApiProcessingQueue, WorkflowRunSnapshot]:
         queue = self.get(project_id, run_id)
-        retry_index = queue.current_index
-        # 单接口失败后被跳过时，队列游标已经移到末尾，仍允许复用该接口的 NLU 快照重试下游。
-        if (
-            queue.status == "SKIPPED"
-            and len(queue.items) == 1
-            and queue.current_index == len(queue.items)
-        ):
-            retry_index = 0
-        if queue.status not in {"FAILED", "INTERRUPTED", "SKIPPED"}:
-            raise WorkflowRunError(
-                f"cached design retry requires a failed, interrupted or single-item skipped queue, got {queue.status}"
-            )
-        item = queue.items[retry_index] if retry_index < len(queue.items) else None
-        expected_item_status = queue.status if queue.status in {"INTERRUPTED", "SKIPPED"} else "FAILED"
-        if item is None or item.status != expected_item_status:
-            raise WorkflowRunError("current API is not eligible for a downstream retry")
-        if item.current_stage not in {"DESIGNER", "REVIEWER"} or not item.workflow_id:
-            raise WorkflowRunError(
-                "cached NLU retry is only available after NLU has produced a workflow snapshot"
-            )
+        plan = plan_cached_design_retry(queue)
 
         store = WorkflowStore(self.data_dir, project_id)
         try:
-            snapshot = store.get_run(item.workflow_id)
+            snapshot = store.get_run(plan.workflow_id)
         except Exception as exc:
             raise WorkflowRunError(
                 "cached NLU artifacts are unavailable; restart NLU to create a fresh snapshot"
             ) from exc
-        if (
-            snapshot.requirement is None
-            or snapshot.evidence is None
-            or snapshot.test_points is None
-            or snapshot.requirement_approval is None
-        ):
-            raise WorkflowRunError(
-                "cached NLU artifacts are incomplete; restart NLU to create a fresh snapshot"
-            )
-
-        retry_snapshot = snapshot.model_copy(
-            update={
-                "status": "DESIGNING",
-                "draft_cases": None,
-                "reviewer_output": None,
-                "final_cases": None,
-                "errors": [],
-                "events": [
-                    *snapshot.events,
-                    {
-                        "node": "cached_nlu_retry",
-                        "status": "DESIGNING",
-                        "message": "reusing persisted NLU artifacts",
-                    },
-                ][-100:],
-                "metadata": {
-                    **snapshot.metadata,
-                    "nlu_cache_reused": "true",
-                    "nlu_cache_workflow_id": snapshot.workflow_id,
-                },
-            }
+        retry_queue, retry_snapshot = transition_cached_design_retry(
+            queue,
+            snapshot,
+            plan,
         )
         store.save_run(retry_snapshot)
-
-        retry_item = item.model_copy(
-            update={
-                "status": "DESIGNING",
-                "current_stage": "DESIGNER",
-                "final_case_set_id": None,
-                "error_message": None,
-            }
-        )
-        retry_queue = self._replace_item(queue, retry_index, retry_item).model_copy(
-            update={"current_index": retry_index, "status": "RUNNING"}
-        )
         QueueStore(self.data_dir, project_id).save(retry_queue)
         return retry_queue, retry_snapshot
 

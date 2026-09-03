@@ -54,7 +54,7 @@ def test_o4_current_verification_numbers_and_scope_are_consistent():
     roadmap = _text(ROOT / "docs" / "optimization-roadmap.md")
 
     for content in (readme, overview, roadmap):
-        assert "241 passed" in content or "241 collected / passed" in content
+        assert "254 passed" in content or "254 collected / passed" in content
         assert "17 tests passed" in content
         assert "67.81%" in content
         assert "66.22%" in content
