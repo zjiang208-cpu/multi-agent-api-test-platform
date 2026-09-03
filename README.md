@@ -42,7 +42,7 @@
 ### 30 秒看懂闭环
 
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph S1["需求理解"]
         direction LR
         A["需求文档 / OpenAPI / YAML"] --> B["接口目录与 Evidence"] --> C["NLU：规则与测试点"]
