@@ -152,7 +152,7 @@ def main() -> None:
     box(draw, 280, 400, 160, 64, NORMAL_FILL, NORMAL_BORDER, ["Reviewer", "语义审查"], "Reviewer")
     diamond(draw, 530, 432, 70, 52, ["发现缺口？"], "发现缺口？")
     box(draw, 560, 505, 260, 78, REPAIR_FILL, REPAIR_BORDER, ["Repair / Supplement", "Designer", "按规格补例"], "Repair / Supplement Designer")
-    box(draw, 820, 400, 190, 64, NORMAL_FILL, NORMAL_BORDER, ["Final Validator", "可执行性校验"], "Final Validator")
+    box(draw, 820, 400, 190, 64, NORMAL_FILL, NORMAL_BORDER, ["Final Case Assembly /", "Validator", "最终用例组装与校验"], "Final Case Assembly / Validator")
     diamond(draw, 1090, 432, 70, 52, ["Final Cases", "可执行？"], "Final Cases")
     box(draw, 1190, 400, 150, 64, REPAIR_FILL, REPAIR_BORDER, ["记录原因"], "记录原因")
 

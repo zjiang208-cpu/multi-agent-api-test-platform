@@ -9,7 +9,7 @@ flowchart TB
     subgraph S2["② 用例生成与修复"]
         direction LR
         D["Designer<br/>生成草稿"] --> R["Reviewer<br/>语义审查"] --> Q{"发现缺口？"}
-        Q -- "否" --> V["Final Validator<br/>可执行性校验"]
+        Q -- "否" --> V["Final Case Assembly /<br/>Validator<br/>最终用例组装与校验"]
         Q -- "是：最多一次" --> P["Repair / Supplement Designer<br/>按规格补例"]
         P --> V
         V --> F{"Final Cases<br/>可执行？"}
