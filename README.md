@@ -41,47 +41,11 @@
 
 ### 30 秒看懂闭环
 
-```mermaid
-flowchart TB
-    subgraph S1["① 需求理解"]
-        direction LR
-        A["需求输入"] --> B["接口与 Evidence"] --> C["NLU：规则 / 测试点"]
-        C --> G1{"Human Gate #1<br/>需求确认通过？"}
-        G1 -- "否：暂停" --> H1["需求快照待修订"]
-    end
+<p align="center">
+  <img src="docs/diagrams/product-loop.png" width="1400" alt="产品闭环：需求理解、用例生成与修复、安全执行与反馈">
+</p>
 
-    subgraph S2["② 用例生成与修复"]
-        direction LR
-        D["Designer<br/>生成草稿"] --> R["Reviewer<br/>语义审查"] --> Q{"发现缺口？"}
-        Q -- "否" --> V["Final Validator<br/>可执行性校验"]
-        Q -- "是：最多一次" --> P["Repair / Supplement Designer<br/>按规格补例"]
-        P --> V
-        V --> F{"Final Cases<br/>可执行？"}
-        F -- "否：停止" --> E["记录原因"]
-    end
-
-    subgraph S3["③ 安全执行与反馈"]
-        direction LR
-        G2{"Human Gate #2<br/>执行授权？"} --> X["确定性 HTTP<br/>执行"]
-        G2 -- "否：暂停" --> H2["执行保持待授权"]
-        X --> T["Attempt + Retry Policy"]
-        T --> Y{"失败且可重试？"}
-        Y -- "是" --> X
-        Y -- "否：完成或不可重试" --> Z["断言 / 报告<br/>基线对比"]
-    end
-
-    G1 -- "是" --> D
-    F -- "是" --> G2
-
-    classDef normal fill:#eef2ff,stroke:#6366f1,color:#0f172a
-    classDef decision fill:#fff7ed,stroke:#f59e0b,color:#0f172a
-    classDef repair fill:#fef2f2,stroke:#ef4444,color:#0f172a
-    classDef execution fill:#ecfdf5,stroke:#10b981,color:#0f172a
-    class A,B,C,D,R,V normal
-    class G1,Q,F,G2,Y decision
-    class H1,H2,E,P repair
-    class X,T,Z execution
-```
+流程图源文件：[`product-loop.mmd`](docs/diagrams/product-loop.mmd)。
 
 ### 场景一：从需求文档到可分析接口
 
