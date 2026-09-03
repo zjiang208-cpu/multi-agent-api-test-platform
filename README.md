@@ -43,20 +43,30 @@
 
 ```mermaid
 flowchart LR
-    subgraph S1["需求理解"]
-        direction LR
-        A["需求文档 / OpenAPI / YAML"] --> B["接口目录与 Evidence"] --> C["NLU：规则与测试点"]
-    end
-    subgraph S2["用例设计"]
-        direction LR
-        D{"需求确认"} --> E["Designer：生成用例"] --> F["Reviewer：语义审查"]
-    end
-    subgraph S3["安全执行与结果反馈"]
-        direction LR
-        G{"执行确认"} --> H["确定性 HTTP 执行"] --> I["断言评估"] --> J["HTML 测试报告"]
-    end
-    C --> D
-    F --> G
+    A["需求文档 / OpenAPI / YAML"] --> B["接口目录与 Evidence"]
+    B --> C["NLU：规则与测试点"]
+    C --> G1{"Human Gate #1<br/>需求确认通过？"}
+
+    G1 -- "否：暂停" --> H1["需求快照待修订"]
+    G1 -- "是" --> D["Designer：生成草稿"]
+    D --> R["Reviewer：语义审查"]
+    R --> Q{"发现缺口或无效用例？"}
+
+    Q -- "否" --> V["Final Validator<br/>可执行性校验"]
+    Q -- "是：最多一次" --> P["Repair / Supplement Designer<br/>按审查规格补例"]
+    P --> V
+
+    V --> F{"Final Cases 可执行？"}
+    F -- "否：停止并记录原因" --> E["错误记录"]
+    F -- "是" --> G2{"Human Gate #2<br/>执行授权？"}
+
+    G2 -- "否：暂停" --> H2["执行保持待授权"]
+    G2 -- "是" --> X["确定性 HTTP 执行"]
+    X --> T["Attempt + Retry Policy"]
+    T --> Y{"失败且满足重试条件？"}
+
+    Y -- "是" --> X
+    Y -- "否：完成或不可重试" --> Z["断言结果 / 报告 / 基线对比"]
 ```
 
 ### 场景一：从需求文档到可分析接口
