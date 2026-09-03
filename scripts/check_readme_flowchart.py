@@ -24,20 +24,29 @@ def _product_loop_block() -> str:
 def main() -> None:
     graph = _product_loop_block()
     required_fragments = (
-        "flowchart LR",
+        "flowchart TB",
+        'subgraph S1["① 需求理解"]',
+        'subgraph S2["② 用例生成与修复"]',
+        'subgraph S3["③ 安全执行与反馈"]',
         "Human Gate #1",
         "Human Gate #2",
         "Repair / Supplement Designer",
         "Final Validator",
         "Attempt + Retry Policy",
         "是：最多一次",
-        "失败且满足重试条件？",
+        "失败且可重试？",
+        'G1 -- "是" --> D',
+        'Q -- "是：最多一次" --> P',
+        'Y -- "是" --> X',
+        'Y -- "否：完成或不可重试" --> Z',
     )
     missing = [fragment for fragment in required_fragments if fragment not in graph]
     if missing:
         raise AssertionError(f"产品闭环图缺少关键节点或条件边: {missing}")
-    if "flowchart TB" in graph:
-        raise AssertionError("产品闭环图不能使用纵向 TB 布局")
+    if "flowchart LR" in graph:
+        raise AssertionError("产品闭环图不能把全部阶段压成一条超长横线")
+    if graph.count("direction LR") != 3:
+        raise AssertionError("产品闭环图应包含三条横向泳道")
     print("README 产品闭环 Mermaid 门禁通过")
 
 
