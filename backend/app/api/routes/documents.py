@@ -46,7 +46,9 @@ def _parse_or_raise(*, filename: str, data: bytes, media_type: str | None) -> Pa
 
 
 @router.post("/parse", response_model=ParsedRequirementDocument)
-async def parse_uploaded_requirement_document(file: UploadFile = File(...)) -> ParsedRequirementDocument:
+async def parse_uploaded_requirement_document(
+    file: UploadFile = File(..., json_schema_extra={"format": "binary"}),
+) -> ParsedRequirementDocument:
     try:
         data = await file.read(MAX_DOCUMENT_BYTES + 1)
     finally:

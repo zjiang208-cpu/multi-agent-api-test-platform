@@ -1204,7 +1204,10 @@ export interface components {
         };
         /** Body_parse_uploaded_requirement_document_api_requirement_documents_parse_post */
         Body_parse_uploaded_requirement_document_api_requirement_documents_parse_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** CaseReviewRequest */
