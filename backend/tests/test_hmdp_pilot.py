@@ -30,6 +30,22 @@ def test_pending_candidate():
     assert all(a['required'] for a in points['SHOP-001-POSITIVE']['required_assertions'])
 
 
+def test_holdout_keeps_request_fields_out_of_response_assertions(pilot):
+    from holdout import cases
+
+    samples = list(cases())
+    assert len(samples) == len({case.case_id for case, _ in samples}) == 9
+    for case, _ in samples:
+        paths = {a.path for a in case.assertions}
+        assert not paths.intersection({"$.data.Authorization", "$.data.current", "$.data.name"})
+        if case.case_id == "summary":
+            exists = {a.path: a.expected for a in case.assertions if a.type == "json_exists"}
+            assert exists == {"$.data.id": True, "$.data.nickName": True, "$.data.icon": True,
+                              "$.data.phone": False, "$.data.password": False}
+        if case.case_id.startswith("anonymous"):
+            assert paths == {None, "$"}
+
+
 def test_alignment_preserves_original(pilot):
     raw = dict(method='GET',path='/blog/1',title='author',body=None,query={},status=200,
                checks=[['json_value','$.data.author.name','Alpha']])

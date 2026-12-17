@@ -62,12 +62,18 @@ def enrich_case_assertions(case: TestCase, points: Iterable[TestPoint]) -> TestC
 
     case = normalize_array_assertions(case)
     points = list(points)
-    texts = [
-        text
-        for point in points
-        for text in (point.title, point.action, point.expected_result)
-        if text
-    ]
+    # Actions describe inputs. Only use the response part of a title when
+    # it explicitly identifies output, e.g. "请求包含 name，响应不返回手机号".
+    texts = []
+    for point in points:
+        output = re.search(r"响应(?:体|结果)?|返回(?:值|结果)?|(?<![\w.])data\s*(?:包含|包括|不含|不返回)",
+                           point.title, re.IGNORECASE)
+        if output:
+            start = output.start()
+            if start and point.title[start - 1] == "不":
+                start -= 1
+            texts.append(point.title[start:])
+        texts.append(point.expected_result)
     if not texts:
         return case
     evidence_refs = list(
@@ -164,6 +170,7 @@ def _fields_after_keywords(text: str, *, include: bool) -> list[str]:
         "应不存在",
         "不提供",
         "不包含",
+        "不含",
     )
     field_token = rf"(?:[A-Za-z][A-Za-z0-9_]*|{'|'.join(map(re.escape, _FIELD_ALIASES))})"
     pattern = re.compile(

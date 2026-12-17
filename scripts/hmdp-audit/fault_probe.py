@@ -6,6 +6,13 @@ def mutated_source(files, work, fault):
     if fault == 'blog-order':
         name, marker = 'BlogController.java', 'public Result queryHotBlog('
         old, new = '.orderByDesc("id")', '.orderByAsc("id")'
+    elif fault == 'search-filter':
+        name, marker = 'ShopController.java', 'public Result queryShopByName('
+        old, new = '.like(StrUtil.isNotBlank(keyword), "name", keyword)', '.like(false, "name", keyword)'
+    elif fault == 'profile-default':
+        name, marker = 'UserController.java', 'public Result info('
+        old = 'info.setUserId(userId);\n            info.setFans(0);'
+        new = old.replace('setFans(0)', 'setFans(1)')
     elif fault == 'type-cache':
         name, marker = 'ShopTypeServiceImpl.java', 'public Result createType('
         old = 'stringRedisTemplate.delete(RedisConstants.CACHE_SHOP_TYPE_KEY);'

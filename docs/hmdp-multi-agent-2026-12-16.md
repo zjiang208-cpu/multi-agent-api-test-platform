@@ -94,3 +94,25 @@ foreach ($fault in 'blog-order','type-cache') {
 修改依据来自本批失败样本。Designer 1.6.1 与 Reviewer 1.5.1 已更新，尚未用新提示词重新生成样本。上述结果只衡量冻结样本上的本地处理与执行变化，不能据此推断新生成用例的通过率。
 
 在仓库根目录运行 `backend/.venv/Scripts/python.exe scripts/hmdp-audit/check_quality.py` 可校验本轮三个 `*-quality.json` 文件。复跑上方命令后，可在校验命令末尾追加 `$tag` 核对新结果。
+
+## 新接口回归 · 请求参数与响应字段
+
+在前述十个接口之外，用手写的 9 个测试点验证 GET /shop/of/name、GET /user/{id}、GET /user/info/{id}。测试通过平台断言补齐和 HTTP 执行器访问临时 Java 服务，不读取模型输出。以下结果只衡量这批规则与用例，不能外推为新提示词的生成质量。
+
+| 版本 | 用例通过 | 失败位置 |
+|---|---:|---|
+| c0c65c7 规则，正常服务 | 5/9 | name 两次、current 和 Authorization 被误当成响应字段 |
+| 修复后，正常服务 | 9/9 | 无 |
+| 修复后，关闭搜索过滤 | 7/9 | 精确匹配和无匹配两例的数组长度，以及精确匹配例的首项名称 |
+| 修复后，默认粉丝数改为 1 | 8/9 | 缺省资料的 data.fans |
+
+规则从预期结果和标题中明确描述响应的部分提取断言，跳过请求动作。原有 41 项断言中去掉 4 项误报和 1 项无效的匿名响应字段检查，补入 phone 和 password 不应返回的 2 项检查，最终 38 项。每次结束均核对数据库快照和 Redis。两个缺陷分别在临时源码副本中编译。
+
+复跑需要上文的 Java 工程与隔离服务依赖，无需本地冻结文件或 API 密钥。设置 `$project` 为 Java 工程路径后，在仓库根目录运行以下命令。退出码非零表示运行异常或失败位置不符合预期。
+
+```powershell
+$py = 'backend/.venv/Scripts/python.exe'
+& $py scripts/hmdp-audit/isolated_http.py --project $project --holdout
+& $py scripts/hmdp-audit/isolated_http.py --project $project --holdout --fault search-filter
+& $py scripts/hmdp-audit/isolated_http.py --project $project --holdout --fault profile-default
+```

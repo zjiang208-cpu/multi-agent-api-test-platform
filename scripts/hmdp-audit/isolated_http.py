@@ -268,6 +268,12 @@ def run(args, work):
                              '--spring.rabbitmq.dynamic=false'],httpport)
         results = []
         reports = []
+        if args.holdout:
+            import asyncio
+            from holdout import replay
+            report = asyncio.run(replay(httpport, redis, args.fault or 'control'))
+            check(snapshot(q) == before and redis('DBSIZE') == '0', 'Holdout cleanup failed')
+            return [], [report]
         if args.multi_replay:
             import asyncio
             from multi_replay import replay_multi
@@ -329,11 +335,17 @@ if __name__ == '__main__':
     parser.add_argument('--output',type=Path)
     parser.add_argument('--platform-pilot',action='store_true',help='Replay local fixed cases without model calls')
     parser.add_argument('--multi-replay',action='store_true',help='Run frozen multi-agent comparison without model calls')
-    parser.add_argument('--fault',choices=['blog-order','type-cache'],help='Compile one isolated faulty variant')
+    parser.add_argument('--holdout', action='store_true', help='Run independent read-only contract cases')
+    parser.add_argument('--fault',choices=['blog-order','type-cache','search-filter','profile-default'],help='Compile one isolated faulty variant')
     args = parser.parse_args()
     if args.output and args.output.exists():
         parser.error('Use a new output file')
-    if args.multi_replay:
+    if args.holdout:
+        if args.multi_replay or args.platform_pilot or args.fault not in (None, 'search-filter', 'profile-default'):
+            parser.error('Holdout requires its own control or fault')
+    elif args.fault in ('search-filter', 'profile-default'):
+        parser.error('Use --holdout with this fault')
+    elif args.multi_replay:
         from multi_replay import inputs
         inputs()
     elif args.platform_pilot or args.fault:
