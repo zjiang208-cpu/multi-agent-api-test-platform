@@ -34,6 +34,24 @@ _FIELD_ALIASES = {
 }
 
 
+def normalize_array_assertions(case: TestCase) -> TestCase:
+    """Only infer a multiset when both the field and exact array size are explicit."""
+    items = []
+    for item in case.assertions:
+        spec = item.expected
+        if (item.type == "json_contains" and not item.operator and item.path
+                and isinstance(spec, dict) and len(spec) == 1):
+            field, values = next(iter(spec.items()))
+            if (isinstance(values, list) and isinstance(field, str)
+                    and re.search(r"(?<![A-Za-z0-9_])" + re.escape(field) + r"\s*值集合为", case.expected_behavior)
+                    and any(a.type == "json_value" and a.path == item.path + ".length"
+                            and (a.operator or "eq") in {"=", "==", "eq", "equals"}
+                            and a.expected == len(values) for a in case.assertions)):
+                item = item.model_copy(update={"operator": "field_multiset"})
+        items.append(item)
+    return case.model_copy(update={"assertions": items}) if items != case.assertions else case
+
+
 def enrich_case_assertions(case: TestCase, points: Iterable[TestPoint]) -> TestCase:
     """补齐需求文本中明确写出的基本响应断言。
 
@@ -42,6 +60,7 @@ def enrich_case_assertions(case: TestCase, points: Iterable[TestPoint]) -> TestC
     状态码、success、errorMsg 和响应形态才会被补入。
     """
 
+    case = normalize_array_assertions(case)
     points = list(points)
     texts = [
         text
@@ -124,6 +143,8 @@ def enrich_case_assertions(case: TestCase, points: Iterable[TestPoint]) -> TestC
         )
 
     for field in _fields_after_keywords(combined_text, include=True):
+        if field in absent_fields:
+            continue
         path = f"$.data.{field}"
         add("json_exists", path=path, expected=True, label=f"EXISTS-{field.upper()}")
     for field in _fields_after_keywords(combined_text, include=False):
@@ -152,6 +173,11 @@ def _fields_after_keywords(text: str, *, include: bool) -> list[str]:
     )
     fields: list[str] = []
     for match in pattern.finditer(text):
+        # A positive verb inside a negative clause is not a second declaration.
+        # In particular, 不存在 Token describes an input credential, not $.data.Token.
+        if include and re.search(r"(?:不|未|无|禁止|不得|不能|不应|不会|不可|没有)\s*$",
+                                 text[max(0, match.start() - 16):match.start()]):
+            continue
         for token in re.split(r"[、,，和及以及\s]+", match.group(1)):
             if not token:
                 continue

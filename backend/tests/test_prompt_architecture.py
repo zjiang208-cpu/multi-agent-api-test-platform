@@ -16,12 +16,12 @@ def test_three_api_prompt_files_are_independently_versioned_and_hashed():
     }
     assert {name: prompt.definition.version for name, prompt in prompts.items()} == {
         "nlu": "1.5.9",
-        "designer": "1.6.0",
-        "reviewer": "1.4.0",
+        "designer": "1.6.1",
+        "reviewer": "1.5.1",
     }
     assert all(len(prompt.sha256) == 64 for prompt in prompts.values())
     assert len({prompt.source_path for prompt in prompts.values()}) == 3
-    assert prompt_manifest()["reviewer_prompt_version"] == "1.4.0"
+    assert prompt_manifest()["reviewer_prompt_version"] == "1.5.1"
     assert prompts["designer"].definition.retry.max_attempts == 2
     assert prompts["reviewer"].definition.retry.max_attempts == 2
     assert prompts["nlu"].definition.retry.max_attempts == 2

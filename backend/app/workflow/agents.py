@@ -14,6 +14,7 @@ from app.core.security import SAFE_FIXTURE_VALUE, is_sensitive_key, sanitize_tex
 from app.observability.models import (
     AgentObservation,
     CorrelationContext,
+    ModelCallIdentity,
     TimelineStage,
     WorkflowObservation,
 )
@@ -50,6 +51,10 @@ class LlmCallMetric:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     reasoning_tokens: int | None = None
+    requested_model: str | None = None
+    response_model: str | None = None
+    model_version: str | None = None
+    system_fingerprint: str | None = None
 
 
 @dataclass
@@ -72,6 +77,7 @@ class LlmTelemetry:
                 metadata[f"{prefix}_attempt"] = str(record.attempt)
                 metadata[f"{prefix}_mode"] = record.mode
                 metadata[f"{prefix}_status"] = record.status
+                metadata[f"{prefix}_duration_ms"] = str(record.duration_ms)
                 if record.error_category:
                     metadata[f"{prefix}_error_category"] = record.error_category
                 if record.validation_issues:
@@ -81,6 +87,10 @@ class LlmTelemetry:
                 if record.finish_reason:
                     metadata[f"{prefix}_finish_reason"] = record.finish_reason
                 for metric_name in (
+                    "requested_model",
+                    "response_model",
+                    "model_version",
+                    "system_fingerprint",
                     "prompt_tokens",
                     "completion_tokens",
                     "reasoning_tokens",
@@ -125,6 +135,10 @@ class LlmTelemetry:
             observation_id=f"observation-{uuid4().hex}",
             context=context,
             prompt_version=prompt_version,
+            model_calls=[
+                ModelCallIdentity(**{name: getattr(record, name) for name in ModelCallIdentity.model_fields})
+                for record in self.records
+            ],
             agents=agents,
             timeline=safe_timeline,
         )
@@ -289,6 +303,10 @@ def _regeneration_prompt(user_prompt: str, error: ProviderError | None) -> str:
 
 def _call_info_fields(call_info: ProviderCallInfo) -> dict[str, Any]:
     return {
+        "requested_model": call_info.requested_model,
+        "response_model": call_info.response_model,
+        "model_version": call_info.model_version,
+        "system_fingerprint": call_info.system_fingerprint,
         "finish_reason": call_info.finish_reason,
         "prompt_tokens": call_info.prompt_tokens,
         "completion_tokens": call_info.completion_tokens,

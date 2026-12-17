@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.models.contracts import OperationContract, OperationParameter, ResponseContract, SourceReference
 from app.models.documents import StoredRequirementDocument
+from app.cases.contract_review import markdown_response_paths
 
 
 HTTP_OPERATION = re.compile(
@@ -110,6 +111,9 @@ class ApiDiscoveryService:
             }
             if parameter_specs:
                 contract_metadata["parameter_source"] = "markdown_parameter_table"
+            hints = markdown_response_paths(lines[start_line - 1 : next_start - 1])
+            if hints:
+                contract_metadata["response_field_hints"] = hints
             operations.append(
                 OperationContract(
                     operation_id=operation_id,

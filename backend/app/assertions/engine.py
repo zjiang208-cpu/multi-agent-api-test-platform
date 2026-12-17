@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import operator
+from collections import Counter
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -42,6 +44,11 @@ def read_json_path(value: Any, path: str) -> Any:
     return current
 
 
+def _multiset(values: list) -> Counter:
+    # JSON encoding distinguishes booleans from numbers and supports nested values.
+    return Counter(json.dumps(value, sort_keys=True) for value in values)
+
+
 def _compare(actual: Any, expected: Any, expression: str | None) -> bool:
     normalized = (expression or "eq").strip().lower()
     if normalized in {"=", "==", "eq", "equals"}:
@@ -68,7 +75,7 @@ def _compare(actual: Any, expected: Any, expression: str | None) -> bool:
     return compare(actual, expected)
 
 
-def evaluate_assertion(assertion: Assertion, *, status_code: int, headers: Mapping[str, str], body: Any, duration_ms: float) -> AssertionResult:
+def evaluate_assertion(assertion: Assertion, *, status_code: int, headers: Mapping[str, str], body: Any, duration_ms: float, body_present: bool = True) -> AssertionResult:
     try:
         if assertion.type == "status_code":
             passed = _compare(status_code, assertion.expected, assertion.operator)
@@ -76,7 +83,7 @@ def evaluate_assertion(assertion: Assertion, *, status_code: int, headers: Mappi
         elif assertion.type == "json_exists":
             try:
                 read_json_path(body, assertion.path or "")
-                actual = True
+                actual = body_present
             except (KeyError, IndexError):
                 actual = False
             expected = True if assertion.expected is None else assertion.expected
@@ -107,6 +114,16 @@ def evaluate_assertion(assertion: Assertion, *, status_code: int, headers: Mappi
                         and isinstance(actual, bool)
                     )
                 )
+            elif (assertion.operator or "").strip().lower() == "field_multiset":
+                if not isinstance(assertion.expected, dict) or len(assertion.expected) != 1:
+                    raise AssertionEvaluationError("field_multiset requires one field")
+                field, values = next(iter(assertion.expected.items()))
+                if not isinstance(values, list) or not isinstance(actual, list):
+                    raise AssertionEvaluationError("field_multiset requires arrays")
+                if not all(isinstance(row, dict) and field in row for row in actual):
+                    raise AssertionEvaluationError("missing array field")
+                actual = {field: [row[field] for row in actual]}
+                passed = _multiset(actual[field]) == _multiset(values)
             else:
                 passed = assertion.expected in actual
         elif assertion.type == "header_value":

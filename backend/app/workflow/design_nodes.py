@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from app.cases.validator import validate_case
+from app.cases.validator import validate_case, unsupported_assertion_ids as find_unsupported_assertion_ids
+from app.cases.contract_review import path_audit, readback_plan
+from app.requirements.operation_store import OperationStore
 from app.evidence.providers.database import DatabaseFixtureResolver
 from app.models.cases import TestCase
 from app.providers.llm import SecretReferenceError
@@ -55,9 +57,20 @@ class DesignNodesMixin:
         )
 
     def _reviewer_agent_node(self, state: WorkflowState) -> dict[str, Any]:
+        operation = state["operation"]
+        path_notes = [
+            note for case in state["draft_cases"].cases
+            for note in path_audit(case, operation)[1]
+        ][:50]
+        readbacks = []
+        if operation.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            catalog = OperationStore(self.data_dir, state["project_id"]).list(operation.runtime_session_id)
+            readbacks = readback_plan(operation, catalog)
         output = self.reviewer_agent.invoke(
             {
                 "review_stage": "initial",
+                "response_path_hints": path_notes,
+                "readback_candidates": readbacks,
                 "operation": state["operation"],
                 "requirement": state["requirement"],
                 "test_points": state["test_points"],
@@ -65,6 +78,36 @@ class DesignNodesMixin:
                 "evidence": self._downstream_evidence(state),
             }
         )
+        if path_notes:
+            output = output.model_copy(update={
+                "remaining_gaps": list(dict.fromkeys([*output.remaining_gaps, *path_notes]))[:500],
+            })
+        deterministic_unsupported = sorted(
+            {
+                assertion_id
+                for case in state["draft_cases"].cases
+                for assertion_id in find_unsupported_assertion_ids(case)
+            }
+        )
+        if deterministic_unsupported:
+            output = output.model_copy(
+                update={
+                    "unsupported_assertion_ids": list(
+                        dict.fromkeys(
+                            [*output.unsupported_assertion_ids, *deterministic_unsupported]
+                        )
+                    ),
+                    "remaining_gaps": list(
+                        dict.fromkeys(
+                            [
+                                *output.remaining_gaps,
+                                "Deterministic path audit flagged unsupported assertions: "
+                                + ", ".join(deterministic_unsupported),
+                            ]
+                        )
+                    ),
+                }
+            )
         self._validate_review_output(output, state)
         return self._update(
             state,
@@ -74,6 +117,7 @@ class DesignNodesMixin:
                 f"Reviewer Agent completed semantic review and proposed "
                 f"{len(output.suggested_case_specs)} bounded case specifications."
                 f"{self._metric_suffix(self.reviewer_agent)}"
+                + (" " + " ".join(readbacks) if readbacks else "")
             ),
         )
 
@@ -137,6 +181,10 @@ class DesignNodesMixin:
             for spec in review.suggested_case_specs
             for point_id in spec.target_test_point_ids
         }
+        retained_supplements, validation_notes = self._partition_valid_cases(
+            retained_supplements, state, source="reviewer_added"
+        )
+        supplement_notes.extend(validation_notes)
         supplied_points = {
             point_id
             for case in [*state["draft_cases"].cases, *retained_supplements]
@@ -148,10 +196,6 @@ class DesignNodesMixin:
                 "Supplement Designer did not cover Reviewer targets: "
                 f"{uncovered_targets}"
             )
-        retained_supplements, validation_notes = self._partition_valid_cases(
-            retained_supplements, state, source="reviewer_added"
-        )
-        supplement_notes.extend(validation_notes)
         return self._update(
             state,
             supplemental_cases=retained_supplements,
@@ -272,16 +316,18 @@ class DesignNodesMixin:
                     remaining_gaps.append(
                         f"Reviewer marked {case.case_id} for review, but deterministic validation passed; Case retained."
                     )
+            forbidden, contract_notes = path_audit(case, state["operation"])
+            remaining_gaps.extend(contract_notes)
             unsupported_in_case = sorted(
                 assertion.assertion_id
                 for assertion in case.assertions
-                if assertion.assertion_id in unsupported_assertion_ids
+                if assertion.assertion_id in unsupported_assertion_ids or assertion.assertion_id in forbidden
             )
             if unsupported_in_case:
                 supported_assertions = [
                     assertion
                     for assertion in case.assertions
-                    if assertion.assertion_id not in unsupported_assertion_ids
+                    if assertion.assertion_id not in unsupported_in_case
                 ]
                 # Reviewer findings are scoped to the offending assertions. Keep
                 # the Case when another executable assertion remains; only discard

@@ -154,6 +154,10 @@ class EvalAnnotations(EvalModel):
 
 class TelemetryRecord(EvalModel):
     stage: str
+    requested_model: str | None = None
+    response_model: str | None = None
+    model_version: str | None = None
+    system_fingerprint: str | None = None
     attempt: int = 1
     duration_ms: int = 0
     stage_duration_ms: int | None = None

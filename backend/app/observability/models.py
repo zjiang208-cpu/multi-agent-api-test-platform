@@ -31,10 +31,22 @@ class AgentObservation(StrictModel):
     reasoning_tokens: int = Field(default=0, ge=0)
 
 
+class ModelCallIdentity(StrictModel):
+    stage: str
+    attempt: int
+    mode: str
+    status: str
+    requested_model: str | None = None
+    response_model: str | None = None
+    model_version: str | None = None
+    system_fingerprint: str | None = None
+
+
 class WorkflowObservation(StrictModel):
     observation_id: str = Field(min_length=1, max_length=240)
     context: CorrelationContext
     prompt_version: str = Field(min_length=1, max_length=200)
+    model_calls: list[ModelCallIdentity] = Field(default_factory=list)
     agents: dict[str, AgentObservation] = Field(default_factory=dict, max_length=50)
     timeline: list[TimelineStage] = Field(default_factory=list, max_length=100)
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

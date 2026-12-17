@@ -10,6 +10,7 @@ import httpx
 
 from app.assertions.engine import evaluate_assertion
 from app.models.cases import TestCase
+from app.cases.validator import AUTH_FIXTURE_RE, has_negative_auth_fixture
 from app.models.execution import ExecutionAttempt, ExecutionResult
 from app.models.projects import ProjectSettings
 from app.executor.policy import ExecutionPolicyError, TargetPolicy
@@ -39,7 +40,6 @@ _SENSITIVE_BODY_KEYS = {
 }
 _REDACTED = "[REDACTED]"
 _AUTH_PLACEHOLDER_MARKERS = ("<redacted>", "<token>", "${token}", "$TOKEN", "YOUR_TOKEN")
-_AUTH_FIXTURE_RE = re.compile(r"\$AUTH_FIXTURE\[(?P<kind>nonexistent|expired):token\]")
 
 
 class HttpExecutor:
@@ -101,7 +101,7 @@ class HttpExecutor:
                 name: self._resolve_auth_fixture(value, settings)
                 for name, value in case.request.headers.items()
             }
-            if not self._expects_unauthorized(case):
+            if not self._expects_unauthorized(case) and not has_negative_auth_fixture(case):
                 if self.auth_token and self.auth_location == "cookie":
                     self._inject_cookie(headers, self.auth_name, self.auth_token)
                 else:
@@ -151,10 +151,13 @@ class HttpExecutor:
                     headers=response.headers,
                     body=body,
                     duration_ms=duration_ms,
+                    body_present=bool(response.content),
                 )
                 for assertion in case.assertions
             ]
             status = "passed" if all(item.passed for item in assertion_results) else "failed"
+            if status == "passed":
+                self._observe_passed_response(body)
             return ExecutionResult(
                 result_id=f"result-{uuid4().hex}",
                 case_id=case.case_id,
@@ -185,6 +188,9 @@ class HttpExecutor:
             return self._error(
                 case, url, "invalid_request", "invalid request configuration", started
             )
+
+    def _observe_passed_response(self, body: object) -> None:
+        """Internal extension point; raw values must never enter report models."""
 
     @staticmethod
     def _attempt_from_result(
@@ -305,7 +311,7 @@ class HttpExecutor:
                 raise ValueError("expired authentication fixture is not configured")
             return resolve_secret_reference(reference)
 
-        return _AUTH_FIXTURE_RE.sub(replace, value)
+        return AUTH_FIXTURE_RE.sub(replace, value)
 
     @classmethod
     def _inject_cookie(cls, headers: dict[str, str], name: str, value: str) -> None:

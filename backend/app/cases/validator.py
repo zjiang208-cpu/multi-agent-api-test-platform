@@ -59,6 +59,36 @@ _UNRESOLVED_VALUE = re.compile(
 _SUPPORTED_JSON_PATH = re.compile(r"^\$(?:\.[^.\[\]]+|\[\d+\])*$")
 
 
+AUTH_FIXTURE_RE = re.compile(r"\$AUTH_FIXTURE\[(?P<kind>nonexistent|expired):token\]")
+
+
+def has_negative_auth_fixture(case: TestCase) -> bool:
+    return any(AUTH_FIXTURE_RE.search(value) for value in case.request.headers.values())
+
+
+def unsupported_assertion_ids(case: TestCase) -> set[str]:
+    """Return assertion IDs whose response paths cannot be executed safely.
+
+    This is intentionally deterministic and shared by Reviewer integration and
+    the public case validator, so an LLM cannot silently overlook wildcard,
+    missing, or otherwise unsupported JSON paths.
+    """
+
+    unsupported: set[str] = set()
+    for assertion in case.assertions:
+        if assertion.type.startswith("json_") and (
+            not assertion.path or not _SUPPORTED_JSON_PATH.fullmatch(assertion.path)
+        ):
+            unsupported.add(assertion.assertion_id)
+        elif (
+            assertion.type == "response_schema"
+            and assertion.path
+            and not _SUPPORTED_JSON_PATH.fullmatch(assertion.path)
+        ):
+            unsupported.add(assertion.assertion_id)
+    return unsupported
+
+
 def validate_case(
     case: TestCase,
     *,
@@ -171,7 +201,15 @@ def validate_case(
                 "json_value != true requires an explicit json_exists=true assertion "
                 f"for the same path: {assertion.assertion_id}"
             )
-        if normalized_operator and normalized_operator not in SUPPORTED_OPERATORS:
+        if normalized_operator == "field_multiset":
+            spec = assertion.expected
+            if not (
+                assertion.type == "json_contains" and isinstance(spec, dict)
+                and len(spec) == 1 and isinstance(next(iter(spec)), str) and next(iter(spec)).strip()
+                and isinstance(next(iter(spec.values())), list)
+            ):
+                errors.append(f"field_multiset requires json_contains and one field array: {assertion.assertion_id}")
+        elif normalized_operator and normalized_operator not in SUPPORTED_OPERATORS:
             errors.append(
                 f"unsupported assertion operator {assertion.operator}: {assertion.assertion_id}"
             )
@@ -187,6 +225,15 @@ def validate_case(
 
 def _validate_request_against_operation(case: TestCase, operation: OperationContract) -> list[str]:
     errors: list[str] = []
+    if operation.contract_metadata.get("auth_required") and has_negative_auth_fixture(case):
+        allowed = operation.contract_metadata.get("auth_failure_statuses", [401, 403])
+        if not isinstance(allowed, (list, tuple, set)):
+            errors.append("auth_failure_statuses must be a list of HTTP codes")
+            allowed = [401, 403]
+        for item in case.assertions:
+            if (item.type == "status_code" and (item.operator or "eq").strip().lower() in {"eq", "=", "==", "equals"}
+                    and str(item.expected) not in {str(code) for code in allowed}):
+                errors.append(f"negative authentication fixture conflicts with HTTP {item.expected}")
     method = case.request.method
     if method != operation.method:
         errors.append(

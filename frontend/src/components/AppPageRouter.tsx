@@ -7,6 +7,7 @@ import { ReportsPage } from "./ReportsPage";
 import { RequirementDocumentsPage } from "./RequirementDocumentsPage";
 import { RequirementReviewPage } from "./RequirementReviewPage";
 import { TestCasesPage } from "./TestCasesPage";
+import { ModelCallsPanel } from "./ModelCallsPanel";
 import { WorkflowStatusPage } from "./WorkflowStatusPage";
 import type {
   ApiProcessingQueue,
@@ -350,7 +351,7 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
   }
 
   function renderRequirements() {
-    return <RequirementReviewPage
+    return <><RequirementReviewPage
       startingWorkflow={startingWorkflow}
       message={message}
       queue={queue}
@@ -360,12 +361,12 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
       busy={busy}
       onApproveCurrentRequirement={() => void approveCurrentRequirement()}
       onNavigate={setPage}
-    />;
+    /><ModelCallsPanel workflow={workflow} projectId={selectedProject?.project_id} /></>;
   }
 
 
   function renderCases() {
-    return <TestCasesPage
+    return <><TestCasesPage
       finalCaseSets={finalCaseSets}
       allFinalCases={allFinalCases}
       operations={operations}
@@ -375,7 +376,7 @@ export function AppPageRouter({ state, actions }: AppPageRouterProps) {
       onToggleAllCases={toggleAllCases}
       onToggleCase={toggleCase}
       onToggleCaseSet={toggleCaseSet}
-    />;
+    /><ModelCallsPanel workflow={workflow} projectId={selectedProject?.project_id} /></>;
   }
 
 

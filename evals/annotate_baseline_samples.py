@@ -299,9 +299,9 @@ def _mapping_for_sample(sample: EvalSample) -> dict[str, str]:
     profile = sample.metadata.get("point_mapping_profile")
     if profile == "baseline_v1_semantic_v2":
         return SEMANTIC_POINT_MAPPINGS.get(sample.operation_id) or POINT_MAPPINGS[sample.operation_id]
-    # 当前实际工作流已使用 Designer 1.5.9/1.6.0；旧脱敏基线仍是 1.5.8。
+    # 当前实际工作流已使用 Designer 1.5.9/1.6.x；旧脱敏基线仍是 1.5.8。
     if (
-        sample.metadata.get("designer_prompt_version") in {"1.5.9", "1.6.0"}
+        sample.metadata.get("designer_prompt_version") in {"1.5.9", "1.6.0", "1.6.1"}
         and sample.operation_id in CURRENT_POINT_MAPPINGS
     ):
         return CURRENT_POINT_MAPPINGS[sample.operation_id]

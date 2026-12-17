@@ -1,0 +1,2474 @@
+dataset_id: baseline_v1
+version: 1.2.0
+source: local-only:baseline_fresh_metrics_20260817_020506.json
+annotation_status: verified
+operations:
+- operation_id: get-shop-id
+  method: GET
+  path: /shop/{id}
+  source_reference: shop/get-shop.md
+  annotation_status: verified
+  points:
+  - point_id: SHOP-001-POSITIVE
+    description: 使用存在且大于0的商铺ID查询成功，返回商铺对象。
+    category: positive
+    required_assertions:
+    - assertion_id: SHOP-001-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-DATA
+      type: json_exists
+      path: $.data
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-ID
+      type: json_type
+      path: $.data.id
+      operator: null
+      expected: integer
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-NAME
+      type: json_type
+      path: $.data.name
+      operator: null
+      expected: string
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-TYPEID
+      type: json_type
+      path: $.data.typeId
+      operator: null
+      expected: integer
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-IMAGES
+      type: json_type
+      path: $.data.images
+      operator: null
+      expected: string
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-AREA
+      type: json_type
+      path: $.data.area
+      operator: null
+      expected: string
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-ADDRESS
+      type: json_type
+      path: $.data.address
+      operator: null
+      expected: string
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-X
+      type: json_type
+      path: $.data.x
+      operator: null
+      expected: number
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-Y
+      type: json_type
+      path: $.data.y
+      operator: null
+      expected: number
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-AVGPRICE
+      type: json_type
+      path: $.data.avgPrice
+      operator: null
+      expected: number
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-SOLD
+      type: json_type
+      path: $.data.sold
+      operator: null
+      expected: integer
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-COMMENTS
+      type: json_type
+      path: $.data.comments
+      operator: null
+      expected: integer
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-SCORE
+      type: json_type
+      path: $.data.score
+      operator: null
+      expected: number
+      description: null
+      required: true
+    - assertion_id: SHOP-001-POSITIVE-OPENHOURS
+      type: json_type
+      path: $.data.openHours
+      operator: null
+      expected: string
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一条存在且ID大于0的商铺记录。
+    fixture_requirements:
+    - reference: existing-shop-id
+      kind: database
+      description: 解析为一条存在的商铺ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_shop:id]
+  - point_id: SHOP-001-BOUNDARY-ID
+    description: 商铺ID为0或负数时返回文档约定的参数错误；路径参数缺失属于路由级边界，另行验收。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-001-BOUNDARY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-001-BOUNDARY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-001-BOUNDARY-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: shop id is invalid
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备可发送0和负数路径参数的请求。
+    fixture_requirements:
+    - reference: manual:SHOP-001-BOUNDARY-ID
+      kind: state
+      description: 准备可发送0和负数路径参数的请求。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-001-BOUNDARY-MIN
+    description: 在准备了ID为1的存在商铺记录时，使用大于0约束的最小整数值查询成功。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-001-BOUNDARY-MIN-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-001-BOUNDARY-MIN-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-001-BOUNDARY-MIN-DATA
+      type: json_exists
+      path: $.data
+      operator: null
+      expected: true
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 仅在测试数据中存在ID为1的商铺记录时执行。
+    fixture_requirements:
+    - reference: existing-shop-id-one
+      kind: database
+      description: 仅在测试数据中确认存在ID为1的商铺记录。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-001-NEGATIVE-TYPE-MISMATCH
+    description: 路径参数为非数字字面量时应触发参数类型转换或校验失败；需求文档未规定具体HTTP状态码和响应体。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 记录非数字ID的实际HTTP状态码和响应体，确认未产生success=true的业务成功结果，并据源码或运行结果补充稳定断言。
+    preconditions:
+    - 发送一个非数字路径参数，例如 abc。
+    fixture_requirements:
+    - reference: manual:SHOP-001-NEGATIVE-TYPE-MISMATCH
+      kind: observation
+      description: 准备可发送非数字路径参数并记录实际响应。
+      resolution: manual_observation
+      token: null
+  - point_id: SHOP-001-NEGATIVE-NOT-FOUND
+    description: 商铺不存在时返回业务失败，而不是伪造成功数据。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-001-NEGATIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-001-NEGATIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-001-NEGATIVE-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: shop not found
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个不存在且大于0的商铺ID。
+    fixture_requirements:
+    - reference: absent-shop-id
+      kind: database
+      description: 解析为一个不存在的商铺ID。
+      resolution: local_token
+      token: $DB_FIXTURE[absent:tb_shop:id]
+  - point_id: SHOP-001-CONTRACT-CACHE-MISS
+    description: 缓存未命中时查询 MySQL，并将商铺数据写入默认30分钟缓存。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 确认缓存未命中时发生一次数据库回源并写入30分钟缓存。
+    preconditions:
+    - 缓存键不存在，且准备一条存在的商铺记录。
+    fixture_requirements:
+    - reference: existing-shop-id
+      kind: database
+      description: 解析为一条存在的商铺ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_shop:id]
+    - reference: cache:shop:absent
+      kind: cache
+      description: 执行前清理目标商铺缓存键，确保缓存未命中。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-001-CONTRACT-CACHE-HIT
+    description: 缓存命中时直接返回缓存数据，响应契约与数据库数据一致。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 确认缓存命中时不重复访问数据库，且响应字段与数据库契约一致。
+    preconditions:
+    - 缓存键已写入目标商铺数据，且准备对应的商铺记录。
+    fixture_requirements:
+    - reference: existing-shop-id
+      kind: database
+      description: 解析为一条存在的商铺ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_shop:id]
+    - reference: cache:shop:present
+      kind: cache
+      description: 执行前写入目标商铺缓存键，并记录缓存内容。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-001-CONTRACT-NULL-CACHE
+    description: 商铺不存在时使用空值缓存，重复查询不会持续访问数据库。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 确认不存在商铺的重复查询不会持续触发数据库访问。
+    preconditions:
+    - 准备一个不存在的商铺ID，且该ID对应的空值缓存初始不存在。
+    fixture_requirements:
+    - reference: absent-shop-id
+      kind: database
+      description: 解析为一个不存在的商铺ID。
+      resolution: local_token
+      token: $DB_FIXTURE[absent:tb_shop:id]
+    - reference: cache:shop:null-value
+      kind: cache
+      description: 执行前确认目标空值缓存不存在，并在第一次请求后观察其建立。
+      resolution: manual_setup
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: get-shop-of-type
+  method: GET
+  path: /shop/of/type
+  source_reference: shop/list-shops-by-type.md
+  annotation_status: verified
+  points:
+  - point_id: SHOP-004-POSITIVE
+    description: 使用大于0的类型ID和有效页码查询成功，返回商铺数组，每页最多5条；返回记录属于目标类型由独立观察点验证。
+    category: positive
+    required_assertions:
+    - assertion_id: SHOP-004-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-004-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-004-POSITIVE-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: array
+      description: null
+      required: true
+    - assertion_id: SHOP-004-POSITIVE-PAGE-SIZE
+      type: json_value
+      path: $.data.length
+      operator: <=
+      expected: 5
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个存在的商铺类型ID和至少一页可返回的商铺记录。
+    fixture_requirements:
+    - reference: existing-shop-type-id
+      kind: database
+      description: 解析为一个存在的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_shop_type:id]
+  - point_id: SHOP-004-CONTRACT-TYPE-FILTER
+    description: 返回的每条商铺记录都属于请求的 typeId。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 使用目标类型和另一类型的商铺数据，确认返回结果中的每条记录都属于请求的 typeId。
+    preconditions:
+    - 准备目标类型下的商铺记录、另一类型的商铺记录，以及可核对记录类型的数据库或夹具数据。
+    fixture_requirements:
+    - reference: existing-shop-type-id
+      kind: database
+      description: 解析为一个存在的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_shop_type:id]
+    - reference: state:shop-type-filter-data
+      kind: state
+      description: 准备目标类型和另一类型的商铺记录，供结果归属核对。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-004-BOUNDARY-TYPE-ID
+    description: typeId 小于1时返回文档约定的参数错误。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-004-BOUNDARY-TYPE-ID-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-004-BOUNDARY-TYPE-ID-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-004-BOUNDARY-TYPE-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: typeId must be greater than 0
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备可发送0和负数 typeId 的请求。
+    fixture_requirements:
+    - reference: manual:SHOP-004-BOUNDARY-TYPE-ID
+      kind: state
+      description: 准备可发送0和负数 typeId 的请求。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-004-BOUNDARY-CURRENT
+    description: current 小于1时返回文档约定的参数错误。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-004-BOUNDARY-CURRENT-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-004-BOUNDARY-CURRENT-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-004-BOUNDARY-CURRENT-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: current must be greater than 0
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个存在的 typeId，以便只验证 current 参数边界。
+    fixture_requirements:
+    - reference: existing-shop-type-id
+      kind: database
+      description: 解析为一个存在的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_shop_type:id]
+  - point_id: SHOP-004-NEGATIVE-TYPE-EMPTY
+    description: 类型ID不存在时返回空数组，不返回业务失败。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-004-NEGATIVE-TYPE-EMPTY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-004-NEGATIVE-TYPE-EMPTY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-004-NEGATIVE-TYPE-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: array
+      description: null
+      required: true
+    - assertion_id: SHOP-004-NEGATIVE-TYPE-EMPTY
+      type: json_value
+      path: $.data.length
+      operator: null
+      expected: 0
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个不存在且大于0的 typeId。
+    fixture_requirements:
+    - reference: absent-shop-type-id
+      kind: database
+      description: 解析为一个不存在的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[absent:tb_shop_type:id]
+  - point_id: SHOP-004-BOUNDARY-PAGE-EMPTY
+    description: 页码超出数据范围时返回空数组。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-004-BOUNDARY-PAGE-EMPTY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-004-BOUNDARY-PAGE-EMPTY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-004-BOUNDARY-PAGE-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: array
+      description: null
+      required: true
+    - assertion_id: SHOP-004-BOUNDARY-PAGE-EMPTY
+      type: json_value
+      path: $.data.length
+      operator: null
+      expected: 0
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个有已知数据范围的 typeId，并使用明确超出最大页码的 current。
+    fixture_requirements:
+    - reference: existing-shop-type-id
+      kind: database
+      description: 解析为一个存在的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_shop_type:id]
+    - reference: state:shop-page-range
+      kind: state
+      description: 准备可确定最大页码的商铺数据，供构造超范围页码。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-004-CONTRACT-ORDER
+    description: 结果按商铺ID升序，保证分页顺序稳定。
+    category: contract
+    required_assertions:
+    - assertion_id: SHOP-004-CONTRACT-ORDER-ASSERTION
+      type: json_array_sorted
+      path: $.data
+      operator: null
+      expected:
+        fields:
+        - path: $.id
+          order: asc
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备至少两条商铺记录，且按预期排序前的记录顺序可构造为非升序。
+    fixture_requirements:
+    - reference: manual:SHOP-004-CONTRACT-ORDER
+      kind: state
+      description: 准备至少两条商铺记录，且按预期排序前的记录顺序可构造为非升序。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-004-CONTRACT-METADATA
+    description: 响应不提供总数、总页数或 hasMore。
+    category: contract
+    required_assertions:
+    - assertion_id: SHOP-004-CONTRACT-NO-TOTAL
+      type: json_exists
+      path: $.total
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-004-CONTRACT-NO-TOTAL-PAGES
+      type: json_exists
+      path: $.totalPages
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-004-CONTRACT-NO-HAS-MORE
+      type: json_exists
+      path: $.hasMore
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions: []
+    fixture_requirements: []
+  - point_id: SHOP-004-CONTRACT-INVALID-PAGE-QUERY
+    description: 非法页码不得执行有效分页查询。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 确认 current 小于1时不会执行有效的数据库分页查询。
+    preconditions:
+    - 准备可观察数据库或查询调用记录。
+    fixture_requirements:
+    - reference: manual:SHOP-004-CONTRACT-INVALID-PAGE-QUERY
+      kind: observation
+      description: 准备可观察数据库或查询调用记录。
+      resolution: manual_observation
+      token: null
+  - point_id: SHOP-004-NEGATIVE-TYPE-ID-MISSING
+    description: 缺少必填 typeId 时应在进入业务查询前被请求参数绑定层拒绝。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 不传 typeId，确认请求失败且不返回成功业务结果。
+    preconditions:
+    - 不传 typeId，确认请求失败且不返回成功业务结果。
+    fixture_requirements:
+    - reference: manual:SHOP-004-NEGATIVE-TYPE-ID-MISSING
+      kind: observation
+      description: 不传 typeId，确认请求失败且不返回成功业务结果。
+      resolution: manual_observation
+      token: null
+  - point_id: SHOP-004-NEGATIVE-TYPE-ID-MISMATCH
+    description: typeId 为非数字字面量时应被参数类型转换层拒绝。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 传入 typeId=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+    preconditions:
+    - 传入 typeId=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+    fixture_requirements:
+    - reference: manual:SHOP-004-NEGATIVE-TYPE-ID-MISMATCH
+      kind: observation
+      description: 传入 typeId=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+      resolution: manual_observation
+      token: null
+  - point_id: SHOP-004-NEGATIVE-CURRENT-MISMATCH
+    description: current 为非数字字面量时应被参数类型转换层拒绝。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 传入 current=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+    preconditions:
+    - 传入 current=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+    fixture_requirements:
+    - reference: manual:SHOP-004-NEGATIVE-CURRENT-MISMATCH
+      kind: observation
+      description: 传入 current=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+      resolution: manual_observation
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: get-shop-type-list
+  method: GET
+  path: /shop-type/list
+  source_reference: shop-type/list-shop-types.md
+  annotation_status: verified
+  points:
+  - point_id: SHOP-TYPE-001-POSITIVE
+    description: 公开查询商铺类型列表成功，返回商铺类型数组。
+    category: positive
+    required_assertions:
+    - assertion_id: SHOP-TYPE-001-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-001-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-001-POSITIVE-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: array
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备至少一条商铺类型记录。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-001-POSITIVE
+      kind: state
+      description: 准备至少一条商铺类型记录。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-001-CONTRACT-SORT
+    description: 返回结果按 sort 升序排列。
+    category: contract
+    required_assertions:
+    - assertion_id: SHOP-TYPE-001-CONTRACT-SORT-ASSERTION
+      type: json_array_sorted
+      path: $.data
+      operator: null
+      expected:
+        fields:
+        - path: $.sort
+          order: asc
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备至少两条商铺类型记录，且按预期排序前的记录顺序可构造为非升序。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-001-CONTRACT-SORT
+      kind: state
+      description: 准备至少两条商铺类型记录，且按预期排序前的记录顺序可构造为非升序。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-001-CONTRACT-CACHE-STRUCTURE
+    description: Redis 命中和 MySQL 查询的响应结构一致。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 分别验证缓存命中和缓存未命中时的响应结构一致。
+    preconditions:
+    - 准备至少一条商铺类型记录，并能控制或清理 cache:shopType。
+    fixture_requirements:
+    - reference: cache:shop-type-hit-miss
+      kind: cache
+      description: 分别准备 cache:shopType 命中和未命中状态。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-001-CONTRACT-EMPTY
+    description: 数据库没有商铺类型记录时返回空数组。
+    category: contract
+    required_assertions:
+    - assertion_id: SHOP-TYPE-001-CONTRACT-EMPTY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-001-CONTRACT-EMPTY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-001-EMPTY-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: array
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-001-EMPTY-LENGTH
+      type: json_value
+      path: $.data.length
+      operator: null
+      expected: 0
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备数据库中不存在商铺类型记录的空表状态，并清理 cache:shopType。
+    fixture_requirements:
+    - reference: database:shop-type-empty
+      kind: database
+      description: 准备无商铺类型记录的数据库状态，并清理 cache:shopType。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-001-CONTRACT-FIELDS
+    description: 响应中的第一条商铺类型记录不返回创建时间和更新时间。
+    category: contract
+    required_assertions:
+    - assertion_id: SHOP-TYPE-001-NO-CREATED
+      type: json_exists
+      path: $.data[0].createTime
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-001-NO-UPDATED
+      type: json_exists
+      path: $.data[0].updateTime
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 至少存在一条商铺类型记录。
+    fixture_requirements:
+    - reference: state:shop-type-record
+      kind: state
+      description: 准备至少一条商铺类型记录。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-001-CONTRACT-FIELDS-ALL
+    description: 响应中的每条商铺类型记录都不返回创建时间和更新时间。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 检查返回数组中的每条记录，确认均不包含 createTime 和 updateTime。
+    preconditions:
+    - 准备至少两条商铺类型记录，并能逐条检查响应字段。
+    fixture_requirements:
+    - reference: state:shop-type-records
+      kind: state
+      description: 准备至少两条商铺类型记录，并逐条检查响应字段。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-001-CONTRACT-CACHE-LIFECYCLE
+    description: 当前缓存未配置TTL，数据变更时需要显式清理缓存。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 确认缓存没有TTL，并确认数据变更流程显式清理 cache:shopType。
+    preconditions:
+    - 准备至少一条商铺类型记录，并能观察 Redis TTL 和缓存删除调用。
+    fixture_requirements:
+    - reference: cache:shop-type-lifecycle
+      kind: cache
+      description: 准备可观察 Redis TTL 和 cache:shopType 删除调用的环境。
+      resolution: manual_observation
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。 缺少独立的失败场景章节，负向点由正文关键词推导，仅作为候选。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: get-voucher-id
+  method: GET
+  path: /voucher/{id}
+  source_reference: voucher/get-voucher.md
+  annotation_status: verified
+  points:
+  - point_id: VOUCHER-002-POSITIVE
+    description: 使用存在且大于0的优惠券ID查询成功，返回优惠券基础信息。
+    category: positive
+    required_assertions:
+    - assertion_id: VOUCHER-002-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-POSITIVE-ID
+      type: json_exists
+      path: $.data.id
+      operator: null
+      expected: true
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一张存在且ID大于0的优惠券。
+    fixture_requirements:
+    - reference: existing-voucher-id
+      kind: database
+      description: 解析为一张存在的优惠券ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_voucher:id]
+  - point_id: VOUCHER-002-BOUNDARY-ID
+    description: 优惠券ID为0或负数时返回文档约定的参数错误；路径参数缺失属于路由级边界，另行验收。
+    category: boundary
+    required_assertions:
+    - assertion_id: VOUCHER-002-BOUNDARY-ID-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-BOUNDARY-ID-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-BOUNDARY-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: voucherId is invalid
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备可发送0和负数路径参数的请求。
+    fixture_requirements:
+    - reference: manual:VOUCHER-002-BOUNDARY-ID
+      kind: state
+      description: 准备可发送0和负数路径参数的请求。
+      resolution: manual_setup
+      token: null
+  - point_id: VOUCHER-002-NEGATIVE-NOT-FOUND
+    description: 优惠券不存在时返回业务失败。
+    category: negative
+    required_assertions:
+    - assertion_id: VOUCHER-002-NEGATIVE-NOT-FOUND-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-NEGATIVE-NOT-FOUND-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-NEGATIVE-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: voucher not found
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个不存在且大于0的优惠券ID。
+    fixture_requirements:
+    - reference: absent-voucher-id
+      kind: database
+      description: 解析为一个不存在的优惠券ID。
+      resolution: local_token
+      token: $DB_FIXTURE[absent:tb_voucher:id]
+  - point_id: VOUCHER-002-CONTRACT-NORMAL-FIELDS
+    description: 普通券不返回秒杀字段。
+    category: contract
+    required_assertions:
+    - assertion_id: VOUCHER-002-NORMAL-NO-STOCK
+      type: json_exists
+      path: $.data.stock
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-NORMAL-NO-BEGIN
+      type: json_exists
+      path: $.data.beginTime
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-NORMAL-NO-END
+      type: json_exists
+      path: $.data.endTime
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一张普通券。
+    fixture_requirements:
+    - reference: unreferenced-voucher-id
+      kind: database
+      description: 解析为只存在于优惠券基础表、没有秒杀扩展记录的普通券ID。
+      resolution: local_token
+      token: $DB_FIXTURE[unreferenced:tb_voucher:id:tb_seckill_voucher:voucher_id]
+  - point_id: VOUCHER-002-CONTRACT-SECKILL-FIELDS
+    description: 秒杀券返回 stock、beginTime、endTime。
+    category: contract
+    required_assertions:
+    - assertion_id: VOUCHER-002-SECKILL-STOCK
+      type: json_exists
+      path: $.data.stock
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-SECKILL-BEGIN
+      type: json_exists
+      path: $.data.beginTime
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: VOUCHER-002-SECKILL-END
+      type: json_exists
+      path: $.data.endTime
+      operator: null
+      expected: true
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一张秒杀券。
+    fixture_requirements:
+    - reference: referenced-voucher-id
+      kind: database
+      description: 解析为同时存在优惠券基础记录和秒杀扩展记录的秒杀券ID。
+      resolution: local_token
+      token: $DB_FIXTURE[referenced:tb_voucher:id:tb_seckill_voucher:voucher_id]
+  - point_id: VOUCHER-002-CONTRACT-STATUS
+    description: 下架和过期券仍可按ID查询，接口不限制优惠券状态。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 使用下架和过期数据验证接口仍可按ID返回详情。
+    preconditions:
+    - 准备一张已下架券和一张已过期券。
+    fixture_requirements:
+    - reference: state:voucher-statuses
+      kind: database
+      description: 准备一张已下架券和一张已过期券。
+      resolution: manual_setup
+      token: null
+  - point_id: VOUCHER-002-NEGATIVE-TYPE-MISMATCH
+    description: 优惠券 ID 为非数字字面量时应被路径参数类型转换层拒绝。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 使用有效 Token 请求 /voucher/abc，记录实际 HTTP 状态与响应体。
+    preconditions:
+    - 使用有效 Token 请求 /voucher/abc，记录实际 HTTP 状态与响应体。
+    fixture_requirements:
+    - reference: manual:VOUCHER-002-NEGATIVE-TYPE-MISMATCH
+      kind: observation
+      description: 使用有效 Token 请求 /voucher/abc，记录实际 HTTP 状态与响应体。
+      resolution: manual_observation
+      token: null
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据，以隔离参数绑定行为。
+      resolution: manual_setup
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: get-blog-hot
+  method: GET
+  path: /blog/hot
+  source_reference: blog/list-hot-blogs.md
+  annotation_status: verified
+  points:
+  - point_id: BLOG-008-POSITIVE
+    description: 使用默认或有效页码查询热门笔记成功，返回笔记数组，每页最多10条。
+    category: positive
+    required_assertions:
+    - assertion_id: BLOG-008-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: BLOG-008-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: BLOG-008-POSITIVE-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: array
+      description: null
+      required: true
+    - assertion_id: BLOG-008-POSITIVE-PAGE-SIZE
+      type: json_value
+      path: $.data.length
+      operator: <=
+      expected: 10
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备至少一条热门笔记，并准备一个默认或有效的 current。
+    fixture_requirements:
+    - reference: state:hot-blog-page
+      kind: database
+      description: 准备至少一条热门笔记及有效页码数据。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-008-BOUNDARY-CURRENT
+    description: current 小于1时返回文档约定的参数错误。
+    category: boundary
+    required_assertions:
+    - assertion_id: BLOG-008-BOUNDARY-CURRENT-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: BLOG-008-BOUNDARY-CURRENT-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: BLOG-008-BOUNDARY-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: current must be greater than 0
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备可发送0和负数 current 的请求。
+    fixture_requirements:
+    - reference: manual:BLOG-008-BOUNDARY-CURRENT
+      kind: state
+      description: 准备可发送0和负数 current 的请求。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-008-CONTRACT-SORT
+    description: 结果按 liked 降序排列，点赞数相同时按笔记ID降序。
+    category: contract
+    required_assertions:
+    - assertion_id: BLOG-008-CONTRACT-SORT-ASSERTION
+      type: json_array_sorted
+      path: $.data
+      operator: null
+      expected:
+        fields:
+        - path: $.liked
+          order: desc
+        - path: $.id
+          order: desc
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 结果至少包含两条热门笔记，且至少存在同点赞数的笔记用于验证 tie-breaker。
+    fixture_requirements:
+    - reference: state:hot-blog-sort
+      kind: database
+      description: 准备点赞数不同且存在相同点赞数的热门笔记，并构造可验证排序的结果。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-008-CONTRACT-NO-TOTAL
+    description: 响应不提供总记录数。
+    category: contract
+    required_assertions:
+    - assertion_id: BLOG-008-CONTRACT-NO-TOTAL-ASSERTION
+      type: json_exists
+      path: $.total
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions: []
+    fixture_requirements: []
+  - point_id: BLOG-008-CONTRACT-ANONYMOUS-LIKE
+    description: 接口公开访问且Token可选；未登录时所有笔记 isLike=false。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 不携带Token访问有数据页，确认每条笔记 isLike=false。
+    preconditions:
+    - 热门笔记列表至少有一条数据。
+    fixture_requirements:
+    - reference: state:anonymous-hot-blog
+      kind: state
+      description: 准备有数据的热门笔记页，并以不带 Token 的方式访问。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-008-CONTRACT-AUTHENTICATED-LIKE
+    description: 已登录时返回当前用户真实点赞状态。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 使用已点赞和未点赞的用户数据，确认 isLike 与点赞集合一致。
+    preconditions:
+    - 准备已点赞和未点赞的用户状态，且热门笔记列表至少有一条数据。
+    fixture_requirements:
+    - reference: state:authenticated-hot-blog-like
+      kind: state
+      description: 准备当前用户已点赞和未点赞的热门笔记状态。
+      resolution: manual_setup
+      token: null
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-008-CONTRACT-EMPTY
+    description: 无数据页返回空数组。
+    category: contract
+    required_assertions:
+    - assertion_id: BLOG-008-CONTRACT-EMPTY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: BLOG-008-CONTRACT-EMPTY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: BLOG-008-CONTRACT-EMPTY-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: array
+      description: null
+      required: true
+    - assertion_id: BLOG-008-CONTRACT-EMPTY-LENGTH
+      type: json_value
+      path: $.data.length
+      operator: null
+      expected: 0
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个明确超出热门笔记数据范围的 current，或准备无热门笔记数据的测试状态。
+    fixture_requirements:
+    - reference: state:hot-blog-empty-page
+      kind: database
+      description: 准备明确超出热门笔记数据范围的页码或无热门笔记状态。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-008-NEGATIVE-CURRENT-MISMATCH
+    description: current 为非数字字面量时应被参数类型转换层拒绝。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 传入 current=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+    preconditions:
+    - 传入 current=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+    fixture_requirements:
+    - reference: manual:BLOG-008-NEGATIVE-CURRENT-MISMATCH
+      kind: observation
+      description: 传入 current=abc，记录实际 HTTP 状态与响应体，不预设业务错误文案。
+      resolution: manual_observation
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。 缺少独立的失败场景章节，负向点由正文关键词推导，仅作为候选。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: get-user-me
+  method: GET
+  path: /user/me
+  source_reference: user/get-current-user.md
+  annotation_status: verified
+  points:
+  - point_id: USER-004-POSITIVE
+    description: 有效Token查询当前用户成功，返回与登录用户一致的用户摘要。
+    category: positive
+    required_assertions:
+    - assertion_id: USER-004-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: USER-004-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: USER-004-POSITIVE-ID
+      type: json_exists
+      path: $.data.id
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: USER-004-POSITIVE-NICKNAME
+      type: json_exists
+      path: $.data.nickName
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: USER-004-POSITIVE-ICON
+      type: json_exists
+      path: $.data.icon
+      operator: null
+      expected: true
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个有效Token及其对应的真实用户会话。
+    fixture_requirements:
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-004-AUTH
+    description: 缺少、过期或不存在的Token时返回HTTP 401。
+    category: auth
+    required_assertions:
+    - assertion_id: USER-004-AUTH-STATUS
+      type: status_code
+      path: null
+      operator: null
+      expected: 401
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions: []
+    fixture_requirements:
+    - reference: auth:nonexistent-token
+      kind: auth
+      description: 使用执行器在本地解析的不存在 Token。
+      resolution: local_token
+      token: $AUTH_FIXTURE[nonexistent:token]
+  - point_id: USER-004-CONTRACT-SENSITIVE
+    description: 响应不得包含 phone、password、创建时间等敏感或内部字段。
+    category: contract
+    required_assertions:
+    - assertion_id: USER-004-CONTRACT-PHONE
+      type: json_exists
+      path: $.data.phone
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-004-CONTRACT-PASSWORD
+      type: json_exists
+      path: $.data.password
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-004-CONTRACT-CREATED
+      type: json_exists
+      path: $.data.createTime
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个有效Token及其对应的真实用户会话。
+    fixture_requirements:
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-004-CONTRACT-SESSION-SOURCE
+    description: 用户摘要来自当前Token对应的Redis会话，而不是每次重新查询数据库。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 准备当前Token对应的Redis会话并观察数据库调用，确认返回用户与会话一致且未发生不必要的用户表查询。
+    preconditions:
+    - 准备有效Token、对应用户会话和可观察的数据库调用记录。
+    fixture_requirements:
+    - reference: auth:session-source
+      kind: observation
+      description: 准备当前 Token 对应的 Redis 会话，并开放数据库调用观察。
+      resolution: manual_observation
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。 缺少独立的失败场景章节，负向点由正文关键词推导，仅作为候选。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: get-blog-id
+  method: GET
+  path: /blog/{id}
+  source_reference: blog/get-blog.md
+  annotation_status: verified
+  points:
+  - point_id: BLOG-003-POSITIVE
+    description: 公开查询存在的笔记成功，返回笔记基础字段、作者昵称和头像。
+    category: positive
+    required_assertions:
+    - assertion_id: BLOG-003-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: BLOG-003-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: BLOG-003-POSITIVE-AUTHOR
+      type: json_exists
+      path: $.data.name
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: BLOG-003-POSITIVE-ICON
+      type: json_exists
+      path: $.data.icon
+      operator: null
+      expected: true
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一条存在且ID大于0的笔记。
+    fixture_requirements:
+    - reference: existing-blog-id
+      kind: database
+      description: 解析为一条存在的笔记ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_blog:id]
+  - point_id: BLOG-003-BOUNDARY-ID
+    description: 笔记ID非法时返回文档约定的参数错误。
+    category: boundary
+    required_assertions:
+    - assertion_id: BLOG-003-BOUNDARY-ID-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: BLOG-003-BOUNDARY-ID-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: BLOG-003-BOUNDARY-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: blogId is invalid
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备可发送0和负数笔记ID的请求。
+    fixture_requirements:
+    - reference: manual:BLOG-003-BOUNDARY-ID
+      kind: state
+      description: 准备可发送0和负数笔记ID的请求。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-003-NEGATIVE-NOT-FOUND
+    description: 笔记不存在时返回业务失败。
+    category: negative
+    required_assertions:
+    - assertion_id: BLOG-003-NEGATIVE-NOT-FOUND-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: BLOG-003-NEGATIVE-NOT-FOUND-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: BLOG-003-NEGATIVE-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: blog not found
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个不存在且大于0的笔记ID。
+    fixture_requirements:
+    - reference: absent-blog-id
+      kind: database
+      description: 解析为一个不存在的笔记ID。
+      resolution: local_token
+      token: $DB_FIXTURE[absent:tb_blog:id]
+  - point_id: BLOG-003-CONTRACT-ANONYMOUS-LIKE
+    description: 接口公开访问；未登录访问时 isLike=false。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 不携带Token访问存在笔记，确认 isLike=false。
+    preconditions:
+    - 准备一条存在的笔记。
+    fixture_requirements:
+    - reference: existing-blog-id
+      kind: database
+      description: 解析为一条存在的笔记ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_blog:id]
+  - point_id: BLOG-003-CONTRACT-AUTHENTICATED-LIKE
+    description: 携带有效Token时，根据Redis点赞集合返回当前用户真实 isLike 状态。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 使用已点赞和未点赞的用户数据，确认 isLike 与Redis点赞集合一致。
+    preconditions:
+    - 准备一条存在的笔记，以及已点赞和未点赞的用户状态。
+    fixture_requirements:
+    - reference: existing-blog-id
+      kind: database
+      description: 解析为一条存在的笔记ID。
+      resolution: local_token
+      token: $DB_FIXTURE[existing:tb_blog:id]
+    - reference: auth:blog-like-state
+      kind: state
+      description: 准备有效凭据以及当前用户已点赞和未点赞的 Redis 状态。
+      resolution: manual_setup
+      token: null
+  - point_id: BLOG-003-NEGATIVE-TYPE-MISMATCH
+    description: 笔记 ID 为非数字字面量时应被路径参数类型转换层拒绝。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 使用有效 Token 请求 /blog/abc，记录实际 HTTP 状态与响应体。
+    preconditions:
+    - 使用有效 Token 请求 /blog/abc，记录实际 HTTP 状态与响应体。
+    fixture_requirements:
+    - reference: manual:BLOG-003-NEGATIVE-TYPE-MISMATCH
+      kind: observation
+      description: 使用有效 Token 请求 /blog/abc，记录实际 HTTP 状态与响应体。
+      resolution: manual_observation
+      token: null
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据，以隔离参数绑定行为。
+      resolution: manual_setup
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: post-shop-type
+  method: POST
+  path: /shop-type
+  source_reference: shop-type/create-shop-type.md
+  annotation_status: verified
+  points:
+  - point_id: SHOP-TYPE-002-POSITIVE
+    description: 携带有效Token和合法JSON请求体时创建商铺类型成功，返回创建后的数据。
+    category: positive
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-POSITIVE-DATA
+      type: json_type
+      path: $.data
+      operator: null
+      expected: object
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token、合法JSON请求体和不重复的 name。
+    fixture_requirements:
+    - reference: state:unique-shop-type-name
+      kind: state
+      description: 准备不重复的商铺类型名称和合法 JSON 请求体。
+      resolution: manual_setup
+      token: null
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-002-AUTH
+    description: 缺少或无效Token时拒绝创建。
+    category: auth
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-AUTH-STATUS
+      type: status_code
+      path: null
+      operator: null
+      expected: 401
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions: []
+    fixture_requirements:
+    - reference: auth:nonexistent-token
+      kind: auth
+      description: 使用执行器在本地解析的不存在 Token。
+      resolution: local_token
+      token: $AUTH_FIXTURE[nonexistent:token]
+  - point_id: SHOP-TYPE-002-BOUNDARY-NAME
+    description: name 超过32字符时请求失败。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-NAME-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-NAME-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token和其他合法字段，并提交超过32字符的 name。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-002-BOUNDARY-NAME
+      kind: state
+      description: 准备有效Token和其他合法字段，并提交超过32字符的 name。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-002-BOUNDARY-NAME-REQUIRED
+    description: name 缺失时请求失败。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-NAME-REQUIRED-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-NAME-REQUIRED-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token和其他合法字段，并省略 name。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-002-BOUNDARY-NAME-REQUIRED
+      kind: state
+      description: 准备有效Token和其他合法字段，并省略 name。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-002-BOUNDARY-ICON
+    description: icon 超过255字符时请求失败。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-ICON-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-ICON-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token、合法 name 和超过255字符的 icon。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-002-BOUNDARY-ICON
+      kind: state
+      description: 准备有效Token、合法 name 和超过255字符的 icon。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-002-BOUNDARY-SORT
+    description: sort 小于0时请求失败。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-SORT-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-BOUNDARY-SORT-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token、合法 name 和 sort=-1。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-002-BOUNDARY-SORT
+      kind: state
+      description: 准备有效Token、合法 name 和 sort=-1。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-002-CONTRACT-SORT-DEFAULT
+    description: 请求体缺省 sort 时按0处理。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 省略 sort 创建类型，确认保存结果按0处理。
+    preconditions:
+    - 准备有效且不重复的 name，并省略 sort 字段。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-002-CONTRACT-SORT-DEFAULT
+      kind: observation
+      description: 准备有效且不重复的 name，并省略 sort 字段。
+      resolution: manual_observation
+      token: null
+  - point_id: SHOP-TYPE-002-NEGATIVE-DUPLICATE
+    description: 类型名称重复时返回业务失败。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-NEGATIVE-DUPLICATE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-NEGATIVE-DUPLICATE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token，以及数据库中已经存在的类型名称。
+    fixture_requirements:
+    - reference: duplicate-shop-type-name
+      kind: database
+      description: 解析为数据库中已存在的重复商铺类型名称。
+      resolution: local_token
+      token: $DB_FIXTURE[duplicate:tb_shop_type:name]
+  - point_id: SHOP-TYPE-002-NEGATIVE-SAVE
+    description: 数据库保存失败时返回业务失败。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-NEGATIVE-SAVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-NEGATIVE-SAVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效创建请求，并配置可控的数据库保存失败注入或 Mock。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-002-NEGATIVE-SAVE
+      kind: state
+      description: 准备有效创建请求，并配置可控的数据库保存失败注入或 Mock。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-002-CONTRACT-CACHE
+    description: 创建成功后清理商铺类型缓存。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 创建成功后确认 cache:shopType 被清理。
+    preconditions:
+    - 准备有效的创建请求，并预先写入对应的 cache:shopType 缓存。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-002-CONTRACT-CACHE
+      kind: observation
+      description: 准备有效的创建请求，并预先写入对应的 cache:shopType 缓存。
+      resolution: manual_observation
+      token: null
+  - point_id: SHOP-TYPE-002-NEGATIVE-INVALID-BODY
+    description: 缺失、损坏或类型不兼容的 JSON 请求体返回 HTTP 400。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-TYPE-002-NEGATIVE-INVALID-BODY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 400
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-NEGATIVE-INVALID-BODY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-002-NEGATIVE-INVALID-BODY-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: Request body is invalid
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 携带有效 Token，提交缺失、损坏或 sort 类型不兼容的 JSON 请求体。
+    fixture_requirements:
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  notes: 缺少独立的验收标准章节，候选 Test Point 仍需人工确认。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: put-user-info
+  method: PUT
+  path: /user/info
+  source_reference: user/update-user-info.md
+  annotation_status: verified
+  points:
+  - point_id: USER-008-POSITIVE
+    description: 有效Token和合法请求体更新当前用户详细资料成功。
+    category: positive
+    required_assertions:
+    - assertion_id: USER-008-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: USER-008-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token和当前用户，以及符合字段长度限制的请求体。
+    fixture_requirements:
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+    - reference: state:user-profile
+      kind: state
+      description: 准备当前用户和符合字段限制的资料请求。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-008-AUTH
+    description: 缺少或无效Token时拒绝更新。
+    category: auth
+    required_assertions:
+    - assertion_id: USER-008-AUTH-STATUS
+      type: status_code
+      path: null
+      operator: null
+      expected: 401
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions: []
+    fixture_requirements:
+    - reference: auth:nonexistent-token
+      kind: auth
+      description: 使用执行器在本地解析的不存在 Token。
+      resolution: local_token
+      token: $AUTH_FIXTURE[nonexistent:token]
+  - point_id: USER-008-BOUNDARY-REQUIRED
+    description: 请求体为 JSON null 时返回业务失败 user info is required。
+    category: boundary
+    required_assertions:
+    - assertion_id: USER-008-BOUNDARY-REQUIRED-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: USER-008-BOUNDARY-REQUIRED-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-008-BOUNDARY-REQUIRED
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: user info is required
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 携带有效 Token，并提交 JSON null 请求体。
+    fixture_requirements:
+    - reference: manual:USER-008-BOUNDARY-REQUIRED
+      kind: state
+      description: 准备有效Token，并提交空请求体。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-008-BOUNDARY-LENGTH-CITY
+    description: city 超过64字符时返回 user info is too long。
+    category: boundary
+    required_assertions:
+    - assertion_id: USER-008-BOUNDARY-LENGTH-CITY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: USER-008-BOUNDARY-LENGTH-CITY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-008-BOUNDARY-LENGTH-CITY-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: user info is too long
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token，并提交超过64字符的 city。
+    fixture_requirements:
+    - reference: manual:USER-008-BOUNDARY-LENGTH-CITY
+      kind: state
+      description: 准备有效Token，并提交超过64字符的 city。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-008-BOUNDARY-LENGTH-INTRODUCE
+    description: introduce 超过128字符时返回 user info is too long。
+    category: boundary
+    required_assertions:
+    - assertion_id: USER-008-BOUNDARY-LENGTH-INTRODUCE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: USER-008-BOUNDARY-LENGTH-INTRODUCE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-008-BOUNDARY-LENGTH-INTRODUCE-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: user info is too long
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token，并提交超过128字符的 introduce。
+    fixture_requirements:
+    - reference: manual:USER-008-BOUNDARY-LENGTH-INTRODUCE
+      kind: state
+      description: 准备有效Token，并提交超过128字符的 introduce。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-008-NEGATIVE-SAVE
+    description: 资料保存失败时返回 update user info failed。
+    category: negative
+    required_assertions:
+    - assertion_id: USER-008-NEGATIVE-SAVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: USER-008-NEGATIVE-SAVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-008-NEGATIVE-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: update user info failed
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token和合法请求体，并配置可控的数据库保存失败注入或 Mock。
+    fixture_requirements:
+    - reference: manual:USER-008-NEGATIVE-SAVE
+      kind: state
+      description: 准备有效Token和合法请求体，并配置可控的数据库保存失败注入或 Mock。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-008-CONTRACT-CURRENT-USER
+    description: 只能修改当前登录用户，忽略请求中的 userId。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 伪造其他 userId 提交更新，确认不会修改其他用户。
+    preconditions:
+    - 准备有效的当前用户Token、另一名用户和可修改的资料记录。
+    fixture_requirements:
+    - reference: manual:USER-008-CONTRACT-CURRENT-USER
+      kind: observation
+      description: 准备有效的当前用户Token、另一名用户和可修改的资料记录。
+      resolution: manual_observation
+      token: null
+  - point_id: USER-008-CONTRACT-PROTECTED-FIELDS
+    description: 客户端不能通过该接口直接修改 fans、followee、积分或等级。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 提交 userId、fans、followee、积分和等级字段，确认受保护字段不会被修改。
+    preconditions:
+    - 准备当前用户及其可修改的资料记录，并记录更新前的受保护字段值。
+    fixture_requirements:
+    - reference: manual:USER-008-CONTRACT-PROTECTED-FIELDS
+      kind: observation
+      description: 准备当前用户及其可修改的资料记录，并记录更新前的受保护字段值。
+      resolution: manual_observation
+      token: null
+  - point_id: USER-008-CONTRACT-PRESERVE
+    description: 只提交部分字段时，未提交字段保持原值。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 只提交一个资料字段，确认其他字段保持原值。
+    preconditions:
+    - 准备一条包含多个资料字段的现有用户资料记录。
+    fixture_requirements:
+    - reference: manual:USER-008-CONTRACT-PRESERVE
+      kind: observation
+      description: 准备一条包含多个资料字段的现有用户资料记录。
+      resolution: manual_observation
+      token: null
+  - point_id: USER-008-CONTRACT-INITIALIZE
+    description: 资料记录不存在时创建记录，并初始化 fans=0、followee=0。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 对没有资料记录的用户首次更新，确认自动创建并初始化计数。
+    preconditions:
+    - 准备有效用户，但其用户资料记录不存在。
+    fixture_requirements:
+    - reference: manual:USER-008-CONTRACT-INITIALIZE
+      kind: observation
+      description: 准备有效用户，但其用户资料记录不存在。
+      resolution: manual_observation
+      token: null
+  - point_id: USER-008-NEGATIVE-INVALID-BODY
+    description: 缺失或损坏的 JSON 请求体返回 HTTP 400。
+    category: negative
+    required_assertions:
+    - assertion_id: USER-008-NEGATIVE-INVALID-BODY-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 400
+      description: null
+      required: true
+    - assertion_id: USER-008-NEGATIVE-INVALID-BODY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-008-NEGATIVE-INVALID-BODY-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: Request body is invalid
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 携带有效 Token，提交缺失或无法解析的 JSON 请求体。
+    fixture_requirements:
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  - point_id: USER-008-NEGATIVE-BIRTHDAY-FORMAT
+    description: birthday 不符合 yyyy-MM-dd 时返回 HTTP 400。
+    category: negative
+    required_assertions:
+    - assertion_id: USER-008-NEGATIVE-BIRTHDAY-FORMAT-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 400
+      description: null
+      required: true
+    - assertion_id: USER-008-NEGATIVE-BIRTHDAY-FORMAT-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    - assertion_id: USER-008-NEGATIVE-BIRTHDAY-FORMAT-ERROR
+      type: json_value
+      path: $.errorMsg
+      operator: null
+      expected: Request body is invalid
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 携带有效 Token，提交无法转换为 LocalDate 的 birthday。
+    fixture_requirements:
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  notes: 文档包含当前实现说明，评测时需区分 observed_contract 与 target_contract。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+- operation_id: delete-shop-type-id
+  method: DELETE
+  path: /shop-type/{id}
+  source_reference: shop-type/delete-shop-type.md
+  annotation_status: verified
+  points:
+  - point_id: SHOP-TYPE-004-POSITIVE
+    description: 携带有效Token删除存在且未被商铺引用的商铺类型成功。
+    category: positive
+    required_assertions:
+    - assertion_id: SHOP-TYPE-004-POSITIVE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-004-POSITIVE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: true
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备有效Token、存在且未被商铺引用的商铺类型记录。
+    fixture_requirements:
+    - reference: unreferenced-shop-type-id
+      kind: database
+      description: 解析为未被商铺引用、可删除的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[unreferenced:tb_shop_type:id:tb_shop:type_id]
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-004-AUTH
+    description: 缺少或无效Token时拒绝删除。
+    category: auth
+    required_assertions:
+    - assertion_id: SHOP-TYPE-004-AUTH-STATUS
+      type: status_code
+      path: null
+      operator: null
+      expected: 401
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions: []
+    fixture_requirements:
+    - reference: auth:nonexistent-token
+      kind: auth
+      description: 使用执行器在本地解析的不存在 Token。
+      resolution: local_token
+      token: $AUTH_FIXTURE[nonexistent:token]
+  - point_id: SHOP-TYPE-004-BOUNDARY-ID
+    description: ID非法时返回业务失败。
+    category: boundary
+    required_assertions:
+    - assertion_id: SHOP-TYPE-004-BOUNDARY-ID-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-004-BOUNDARY-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备可发送0、负数或非数字路径参数的请求，并确认其路由行为。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-004-BOUNDARY-ID
+      kind: state
+      description: 准备可发送0、负数或非数字路径参数的请求，并确认其路由行为。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-004-NEGATIVE-NOT-FOUND
+    description: 类型不存在时返回业务失败。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-TYPE-004-NEGATIVE-NOT-FOUND-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-004-NOT-FOUND-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个不存在且大于0的商铺类型ID。
+    fixture_requirements:
+    - reference: absent-shop-type-id
+      kind: database
+      description: 解析为一个不存在的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[absent:tb_shop_type:id]
+  - point_id: SHOP-TYPE-004-NEGATIVE-REFERENCED
+    description: 仍被商铺引用的类型禁止删除。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-TYPE-004-NEGATIVE-REFERENCED-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-004-REFERENCED-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备一个仍被商铺记录引用的商铺类型。
+    fixture_requirements:
+    - reference: referenced-shop-type-id
+      kind: database
+      description: 解析为仍被商铺引用的商铺类型ID。
+      resolution: local_token
+      token: $DB_FIXTURE[referenced:tb_shop_type:id:tb_shop:type_id]
+  - point_id: SHOP-TYPE-004-NEGATIVE-DELETE-FAILURE
+    description: 数据库删除失败时返回业务失败。
+    category: negative
+    required_assertions:
+    - assertion_id: SHOP-TYPE-004-NEGATIVE-DELETE-FAILURE-STATUS
+      type: status_code
+      path: null
+      operator: eq
+      expected: 200
+      description: null
+      required: true
+    - assertion_id: SHOP-TYPE-004-DELETE-FAILURE-SUCCESS
+      type: json_value
+      path: $.success
+      operator: null
+      expected: false
+      description: null
+      required: true
+    verification_mode: response_assertion
+    observation_requirements: []
+    preconditions:
+    - 准备可删除的商铺类型，并配置可控的数据库删除失败注入或 Mock。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-004-NEGATIVE-DELETE-FAILURE
+      kind: state
+      description: 准备可删除的商铺类型，并配置可控的数据库删除失败注入或 Mock。
+      resolution: manual_setup
+      token: null
+  - point_id: SHOP-TYPE-004-CONTRACT-CACHE
+    description: 删除成功后清理商铺类型缓存。
+    category: contract
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 删除成功后确认 cache:shopType 被清理。
+    preconditions:
+    - 准备可删除的商铺类型记录，并预先写入对应的 cache:shopType 缓存。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-004-CONTRACT-CACHE
+      kind: observation
+      description: 准备可删除的商铺类型记录，并预先写入对应的 cache:shopType 缓存。
+      resolution: manual_observation
+      token: null
+  - point_id: SHOP-TYPE-004-NEGATIVE-TYPE-MISMATCH
+    description: 商铺类型 ID 为非数字字面量时应被路径参数类型转换层拒绝。
+    category: negative
+    required_assertions: []
+    verification_mode: observation
+    observation_requirements:
+    - 携带有效 Token 请求 /shop-type/abc，记录实际 HTTP 状态与响应体。
+    preconditions:
+    - 携带有效 Token 请求 /shop-type/abc，记录实际 HTTP 状态与响应体。
+    fixture_requirements:
+    - reference: manual:SHOP-TYPE-004-NEGATIVE-TYPE-MISMATCH
+      kind: observation
+      description: 携带有效 Token 请求 /shop-type/abc，记录实际 HTTP 状态与响应体。
+      resolution: manual_observation
+      token: null
+    - reference: auth:valid-provider
+      kind: auth
+      description: 使用项目配置的 Auth Provider 注入有效凭据，以隔离参数绑定行为。
+      resolution: manual_setup
+      token: null
+  notes: 缺少独立的验收标准章节，候选 Test Point 仍需人工确认。
+  reviewed_at: '2026-08-20'
+  review_basis:
+  - requirement_document
+  - controller_and_service_source
+  - auth_and_exception_pipeline
+  - database_and_cache_contract
+notes: Verified against local requirement documents and the current hm-dianping source
+  snapshot. Response assertions and observation-only contracts are scored separately.
+  v1.2：普通券/秒杀券使用显式关系 fixture token，避免真实 ID 漂移。

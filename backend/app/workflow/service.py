@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 from uuid import uuid4
 
 from app.core.config import AppSettings
@@ -241,10 +242,7 @@ class WorkflowService:
                         *snapshot.events,
                         {"node": "designer_reviewer", "status": "FAILED", "message": message},
                     ],
-                    "metadata": {
-                        **snapshot.metadata,
-                        **self._telemetry_metadata(graph),
-                    },
+                    "metadata": self._append_telemetry(snapshot.metadata, graph),
                 }
             )
             store.save_run(failed_snapshot)
@@ -272,10 +270,7 @@ class WorkflowService:
             requirement_approval=snapshot.requirement_approval,
             errors=result.get("errors", []),
             events=result.get("events", []),
-            metadata={
-                **snapshot.metadata,
-                **self._telemetry_metadata(graph),
-            },
+            metadata=self._append_telemetry(snapshot.metadata, graph),
         )
         if completed.draft_cases:
             from app.cases.store import CaseStore
@@ -346,6 +341,24 @@ class WorkflowService:
     def _telemetry_metadata(graph) -> dict[str, str]:
         telemetry = getattr(graph, "telemetry", None)
         return telemetry.metadata() if telemetry is not None else {}
+
+    @classmethod
+    def _append_telemetry(cls, previous: dict[str, str], graph) -> dict[str, str]:
+        """Each resumed graph starts numbering at one. Preserve earlier attempts."""
+        merged = previous.copy()
+        for key, value in cls._telemetry_metadata(graph).items():
+            call = re.fullmatch(r"(llm_.+)_call_(\d+)_(.+)", key)
+            if call:
+                prefix, number, field = call.groups()
+                offset = previous.get(prefix + "_calls", "0")
+                if offset.isdecimal():
+                    key = f"{prefix}_call_{int(offset) + int(number)}_{field}"
+            elif key.endswith(("_calls", "_duration_ms", "_input_chars", "_output_chars")):
+                old = previous.get(key, "0")
+                if old.isdecimal() and value.isdecimal():
+                    value = str(int(old) + int(value))
+            merged[key] = value
+        return merged
 
     def _save_observability(
         self,

@@ -708,6 +708,28 @@ def test_reviewer_gap_is_retained_after_single_bounded_supplement_pass(tmp_path)
     assert calls["reviewer"] == 1
 
 
+def test_rejected_supplement_does_not_count_toward_reviewer_targets(tmp_path, monkeypatch):
+    workflow, project_id, operation, _ = _build_workflow(tmp_path)
+    partition = workflow._partition_valid_cases
+
+    def reject_supplement(cases, state, *, source):
+        if source == "reviewer_added":
+            return [], ["invalid supplemental case"]
+        return partition(cases, state, source=source)
+
+    monkeypatch.setattr(workflow, "_partition_valid_cases", reject_supplement)
+    result = _invoke_approved_workflow(workflow, {
+        "workflow_id": "workflow-rejected-supplement",
+        "project_id": project_id,
+        "operation_id": operation.operation_id,
+        "events": [],
+        "errors": [],
+    })
+    assert not result["supplemental_cases"]
+    assert any("did not cover Reviewer targets" in note and "TP-MISSING" in note
+               for note in result["supplement_notes"])
+
+
 def test_incomplete_supplement_is_retained_without_second_reviewer(tmp_path, monkeypatch):
     workflow, project_id, operation, calls = _build_workflow(tmp_path)
     monkeypatch.setattr(

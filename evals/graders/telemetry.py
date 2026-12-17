@@ -8,8 +8,10 @@ from evals.graders.common import ratio
 from evals.models import TelemetryRecord
 
 
-CALL_KEY = re.compile(r"^llm_(?P<stage>[a-zA-Z0-9]+)_call_(?P<index>\d+)_(?P<field>.+)$")
+CALL_KEY = re.compile(r"^llm_(?P<stage>[a-zA-Z0-9_]+)_call_(?P<index>\d+)_(?P<field>.+)$")
+IDENTITY_FIELDS = ("requested_model", "response_model", "model_version", "system_fingerprint")
 CALL_FIELDS = {
+    *IDENTITY_FIELDS,
     "attempt",
     "duration_ms",
     "status",
@@ -19,7 +21,7 @@ CALL_FIELDS = {
     "reasoning_tokens",
     "error_category",
 }
-STAGE_DURATION_KEY = re.compile(r"^llm_(?P<stage>[a-zA-Z0-9]+)_duration_ms$")
+STAGE_DURATION_KEY = re.compile(r"^llm_(?P<stage>[a-zA-Z0-9_]+)_duration_ms$")
 
 
 def telemetry_from_metadata(metadata: dict[str, Any]) -> list[TelemetryRecord]:
@@ -28,7 +30,7 @@ def telemetry_from_metadata(metadata: dict[str, Any]) -> list[TelemetryRecord]:
     for key, value in metadata.items():
         normalized_key = str(key)
         stage_match = STAGE_DURATION_KEY.match(normalized_key)
-        if stage_match:
+        if stage_match and not CALL_KEY.match(normalized_key):
             stage_duration_ms[stage_match.group("stage")] = _int(value, 0)
             continue
         match = CALL_KEY.match(normalized_key)
@@ -51,6 +53,7 @@ def telemetry_from_metadata(metadata: dict[str, Any]) -> list[TelemetryRecord]:
         for field in ("prompt_tokens", "completion_tokens", "reasoning_tokens"):
             parsed[field] = _optional_int(fields.get(field))
         parsed["error_category"] = fields.get("error_category")
+        parsed.update({key: fields.get(key) for key in IDENTITY_FIELDS})
         records.append(TelemetryRecord.model_validate(parsed))
     return records
 
@@ -80,6 +83,10 @@ def aggregate_telemetry(records: list[TelemetryRecord]) -> dict[str, Any]:
         )
         duration_ms = reported_duration or sum(record.duration_ms for record in stage_records)
         stages[stage] = {
+            "model_calls": [
+                {name: getattr(record, name) for name in IDENTITY_FIELDS}
+                for record in stage_records
+            ],
             "calls": len(stage_records),
             "duration_ms": duration_ms,
             "duration_scope": "stage_total" if reported_duration else "call_sum",

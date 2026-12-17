@@ -355,6 +355,8 @@ def test_current_prompt_annotation_uses_semantic_mapping_without_changing_legacy
     )
 
     current_mapping = _mapping_for_sample(current)
+    updated = current.model_copy(update={"metadata": {"designer_prompt_version": "1.6.1"}})
+    assert _mapping_for_sample(updated) == current_mapping
     legacy_mapping = _mapping_for_sample(legacy)
     assert current_mapping["TP-BLOG-HOT-001"] == "BLOG-008-POSITIVE"
     assert current_mapping["TP-BLOG-HOT-008"] == "BLOG-008-CONTRACT-NO-TOTAL"

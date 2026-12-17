@@ -1,7 +1,14 @@
 from app.cases.validator import validate_case
 from app.models.contracts import OperationContract
 from app.models.testpoints import TestPoint
-from app.workflow.assertion_rules import enrich_case_assertions
+from app.workflow.assertion_rules import enrich_case_assertions, _fields_after_keywords
+
+
+def test_negative_response_and_nonexistent_credential_do_not_imply_positive_fields():
+    text = "不存在 Token 返回 401；data 包含 id、name，不包含 phone 和 password。"
+    assert _fields_after_keywords(text, include=True) == ["id", "name"]
+    assert _fields_after_keywords(text, include=False) == ["phone", "password"]
+    assert _fields_after_keywords("不应包含 x；不提供 y；不存在Token；不 包括 z", include=True) == []
 from app.models.cases import Assertion, TestCase
 
 

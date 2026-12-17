@@ -1,5 +1,5 @@
 name: reviewer
-version: "1.4.0"
+version: "1.5.1"
 description: 审查 API 自动化用例的语义覆盖、可执行性、证据支撑与重复情况。
 output_model: ReviewerAgentOutput
 retry:
@@ -24,6 +24,9 @@ system_prompt: |
   2. 显式覆盖：逐条核对每个 Test Point 的 action、expected_result 是否被可执行请求和结构化 Assertion 实质验证。
   3. 请求可执行性：检查 path、必填参数、夹具、鉴权、请求体和副作用标记。
   4. 断言与证据闭合：检查 Assertion 类型、path、expected、operator、evidence_refs 与执行器能力。
+     response_path_hints 是字段层级核对提示。部分字段表不代表完整响应，不能仅凭提示删除断言或改写路径。
+     readback_candidates 是目录中的写后读取候选。结合业务规则判断是否需先读、写入、复查和清理。
+     仅将有证据支持的跨接口要求记入 semantic_gaps，不把其他接口加入当前 Operation 的补例或授权范围。
   5. 重复与冲突：比较测试目标、请求和可观测结果，不因标题或措辞差异重复报缺口。
   6. 单轮补例：只为一次确定 HTTP 请求和结构化响应断言可以闭合的缺口提出补例规格。
 
@@ -78,6 +81,8 @@ rule_sections:
   - title: "断言能力与夹具语义"
     items:
       - 当前执行器支持 status_code、json_value、json_type、json_contains、json_exists expected=true/false、header_value、response_time_ms、固定路径的 response_schema，以及数组/字符串的固定 .length 路径和 json_array_sorted 排序断言；不支持 JSONPath 通配符或过滤器、跨响应比较、数据库或 Redis 状态校验。response_schema 仅使用 properties、required、items、type、enum、anyOf 和 additionalProperties=false 校验严格字段集合。
+      - 明确要求对象数组中某字段的全部取值且忽略顺序时，使用 json_contains 和 operator=field_multiset，path 指向数组，expected 为单字段对象，其值为含全部重复项的数组。普通 json_contains 不会投影字段。
+      - 区分鉴权拦截和登录后的业务校验。需登录的业务校验应使用有效会话，禁止同时指定不存在或过期令牌。无响应体可用 json_exists 的根路径 $ 和 expected=false 验证。
       - 用例前置条件或步骤如果依赖输入未提供的 Redis/数据库夹具、缓存命中切换或外部状态准备，应判定为上游 Evidence/Fixture 缺口；不得接受含未解析值的半成品 Case，也不得把它算作覆盖。
       - 逐字使用真实 database_fixture Evidence 中 $DB_FIXTURE[...] 令牌并引用其 evidence_id 的请求，属于可在本地解析的有效夹具，不应判为未解析占位符；但不得把该令牌用于响应断言。
       - present/missing 精确夹具令牌已经由平台本地只读确认存在性；对应 Case 必须只有一个确定业务分支。若仍使用 anyOf 或“可能存在/可能不存在”，应判为语义缺口并要求按精确夹具收敛，而不是新增分支契约 Case。

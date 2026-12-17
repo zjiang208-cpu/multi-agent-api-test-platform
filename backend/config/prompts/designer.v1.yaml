@@ -1,5 +1,5 @@
 name: designer
-version: "1.6.0"
+version: "1.6.1"
 description: 将已确认的 API Requirement 与 Test Points 转换为可执行 HTTP 测试用例。
 output_model: DesignerAgentOutput
 retry:
@@ -181,6 +181,8 @@ rule_sections:
       - 同一字段的存在与缺失、success=true 与 success=false、或互相冲突的期望值不得出现在同一个 Case；输出前必须删除错误的一侧并保留有证据支持的一侧。
       - Test Point 明确要求空数组或无数据响应时，必须生成 data 为 array 且 data.length 等于 0 的结构化断言；不能只断言 HTTP 状态码或 success。
       - 断言类型只能是 status_code、json_value、json_type、json_contains、json_exists、json_array_sorted、header_value、response_schema、response_time_ms。
+      - 明确要求对象数组中某字段的全部取值且忽略顺序时，使用 json_contains 和 operator=field_multiset，path 指向数组，expected 为单字段对象，其值为含全部重复项的数组。普通 json_contains 不会投影字段。
+      - 区分鉴权拦截和登录后的业务校验。需登录的业务校验应使用有效会话，禁止同时指定不存在或过期令牌。无响应体可用 json_exists 的根路径 $ 和 expected=false 验证。
       - 比较运算符只能是 eq、ne、lt、le、gt、ge、between、=、==、!=、<、<=、>、>=。
       - JSON 断言 path 必须是以 $ 开头的执行器支持路径；status_code 不填写 path；header_value 的 path 为响应头名称。
       - JSON path 支持对象字段、固定数字下标和数组/字符串的 .length，例如 $.data.name、$.data[0].id、$.data.length；禁止通配符、过滤表达式和递归查找。
